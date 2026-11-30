@@ -43,6 +43,8 @@ const restartOnLockfile = {
 
 export default defineConfig({
   plugins: [restartOnLockfile],
+  // The deploy workflow builds kept versions with BASE_PATH=/v/<version>/
+  base: process.env.BASE_PATH ?? '/',
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },

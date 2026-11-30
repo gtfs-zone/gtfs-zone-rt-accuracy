@@ -18,8 +18,10 @@ pnpm check        # typecheck, lint, knip, vitest
 pnpm vuln         # osv-scanner vulnerability gate
 ```
 
-Deployed to GitHub Pages from `v*` tags; DNS is `sites/pages-dns.yaml` in
-gtfs-zone-infra.
+Deployed to its Cloudflare Worker (`wrangler.jsonc`) by `deploy.yml`: `v*`
+tags go to production, pull requests get a preview, and kept builds are served
+under `/v/<version>/` (ADR 0006). The Worker and its domain are in
+gtfs-zone-infra's `tofu/apps.tf`.
 
 ## Architecture
 
