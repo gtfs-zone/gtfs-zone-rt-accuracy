@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.2 (2026-11-30)
+
+### Fix
+
+- **build**: import process in the vite config
+- **deps**: update dependency gtfs-zone-web-common to v7.20.0
+- **deps**: update dependency gtfs-zone-web-common to v7.19.0
+
 ## v0.5.1 (2026-11-25)
 
 ## v0.5.0 (2026-11-21)
