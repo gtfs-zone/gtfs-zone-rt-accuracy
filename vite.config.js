@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
 import { execSync } from 'child_process';
+import process from 'process';
 
 let version;
 try {
@@ -43,6 +44,8 @@ const restartOnLockfile = {
 
 export default defineConfig({
   plugins: [restartOnLockfile],
+  // The deploy workflow builds kept versions with BASE_PATH=/v/<version>/
+  base: process.env.BASE_PATH ?? '/',
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
