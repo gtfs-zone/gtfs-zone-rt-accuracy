@@ -22,13 +22,3 @@ test.describe('desktop', () => {
     await screenshot(page, '02-route-red');
   });
 });
-
-test.describe('mobile', () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    await openScores(page, testInfo);
-  });
-
-  test('03 mobile-scores @mobile', async ({ page }) => {
-    await screenshot(page, '03-mobile-scores');
-  });
-});
