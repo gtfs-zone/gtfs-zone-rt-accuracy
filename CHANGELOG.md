@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.3 (2026-12-01)
+
+### Fix
+
+- **deps**: update gtfs-zone-web-common to v7.23.1
+
 ## v0.5.2 (2026-11-30)
 
 ### Fix

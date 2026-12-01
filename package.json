@@ -1,6 +1,6 @@
 {
   "name": "gtfs-zone-rt-accuracy",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Static frontend that scores GTFS realtime predictions from TIDES data packages",
   "main": "src/index.html",
   "type": "module",
