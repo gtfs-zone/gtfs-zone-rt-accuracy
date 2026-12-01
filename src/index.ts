@@ -108,6 +108,8 @@ try {
   document.getElementById('map')!.innerHTML =
     `<div class="h-full flex items-center justify-center p-6 text-center text-sm opacity-70">${t('app.noWebgl')}</div>`;
 }
+// The screenshot specs in e2e/ wait on this map.
+(window as unknown as { gtfsAccuracy: unknown }).gtfsAccuracy = { mapCtrl };
 mapCtrl.onSelect = (state) => select(state);
 mapCtrl.onEmptySelect = () => select({ type: 'home' });
 new PanelResizer(appContainer, mapCtrl);

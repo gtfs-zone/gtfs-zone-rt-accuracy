@@ -1,0 +1,243 @@
+/**
+ * A TIDES package built from web-common's MBTA demo feed, for the screenshot
+ * specs: the reference weekday's subway, tram, route 1, route 66 and
+ * CR-Providence trips, with seeded random delays as the actuals, vehicle
+ * fixes between stops, and two producers whose predictions drift from the
+ * actuals by different amounts.
+ */
+
+import { readFileSync } from 'node:fs';
+import { strToU8, unzipSync, zipSync } from 'fflate';
+import Papa from 'papaparse';
+import {
+  FEEDS,
+  fixturePath,
+  mbtaDemoManifest,
+} from 'gtfs-zone-web-common/testing/helpers.js';
+
+type Row = Record<string, string>;
+
+const EXTRA_ROUTES = ['1', '66', 'CR-Providence'];
+/** Seconds between prediction updates and between vehicle fixes. */
+const PREDICTION_STEP = 120;
+const FIX_STEP = 60;
+/** Predictions start this long before a stop's actual time, in seconds. */
+const LOOKAHEAD = 3600;
+const DWELL = 20;
+/** Error per second of horizon: bias and spread. */
+const PRODUCERS: { name: string; bias: number; spread: number }[] = [
+  { name: 'agency', bias: 0.04, spread: 0.12 },
+  { name: 'vendor', bias: -0.02, spread: 0.06 },
+];
+
+/** Seeded PRNG (mulberry32), so every run builds the same package. */
+function random(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gauss(rand: () => number): number {
+  return Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+}
+
+function table(files: Record<string, Uint8Array>, name: string): Row[] {
+  const text = new TextDecoder().decode(files[name]);
+  return Papa.parse<Row>(text, { header: true, skipEmptyLines: true }).data;
+}
+
+function seconds(time: string): number {
+  const [h, m, s] = time.split(':').map(Number);
+  return h * 3600 + m * 60 + s;
+}
+
+function toCsv(rows: Row[]): Uint8Array {
+  return strToU8(Papa.unparse(rows));
+}
+
+interface Stop {
+  seq: string;
+  stopId: string;
+  sched: number;
+  /** Actual time at the stop, in epoch seconds. */
+  actual: number;
+  lat: number;
+  lon: number;
+}
+
+/** The package as one zip, ready for `setInputFiles`. */
+export function mbtaDemoTides(): {
+  name: string;
+  mimeType: string;
+  buffer: Buffer;
+} {
+  const { dates, servicesByDay, routesByMode } = mbtaDemoManifest();
+  const routes = new Set([
+    ...routesByMode.subway,
+    ...routesByMode.tram,
+    ...EXTRA_ROUTES,
+  ]);
+  const date = dates.weekday;
+  const serviceDate = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+  // The reference weekday is in daylight saving time.
+  const midnight = Date.parse(`${serviceDate}T00:00:00-04:00`) / 1000;
+  const iso = (t: number) =>
+    new Date(t * 1000).toISOString().replace('.000', '');
+
+  const gtfs = unzipSync(readFileSync(fixturePath(FEEDS.mbtaDemo)));
+  const services = new Set(servicesByDay.weekday);
+  const coords = new Map(
+    table(gtfs, 'stops.txt').map((s) => [
+      s.stop_id,
+      [Number(s.stop_lat), Number(s.stop_lon)] as const,
+    ])
+  );
+  const trips = new Map(
+    table(gtfs, 'trips.txt')
+      .filter((t) => routes.has(t.route_id) && services.has(t.service_id))
+      .map((t) => [t.trip_id, t.route_id])
+  );
+  const stopTimes = new Map<string, Row[]>();
+  for (const st of table(gtfs, 'stop_times.txt')) {
+    if (trips.has(st.trip_id)) {
+      const list = stopTimes.get(st.trip_id) ?? [];
+      list.push(st);
+      stopTimes.set(st.trip_id, list);
+    }
+  }
+
+  const rand = random(20261007);
+  const tripsPerformed: Row[] = [];
+  const visits: Row[] = [];
+  const fixes: Row[] = [];
+  const predictions: Row[] = [];
+
+  const tripIds = [...stopTimes.keys()].sort();
+  for (const [n, tripId] of tripIds.entries()) {
+    const rows = stopTimes
+      .get(tripId)!
+      .sort((a, b) => Number(a.stop_sequence) - Number(b.stop_sequence));
+    const vehicle = `v${n}`;
+    tripsPerformed.push({
+      service_date: serviceDate,
+      trip_id_performed: tripId,
+      trip_id_scheduled: tripId,
+      route_id: trips.get(tripId)!,
+      vehicle_id: vehicle,
+    });
+
+    // Delay walks from a late start, mostly growing along the trip.
+    let delay = Math.round(rand() * 120);
+    const stops: Stop[] = rows.map((st, i) => {
+      if (i > 0) {
+        delay = Math.max(-60, delay + Math.round(5 + gauss(rand) * 25));
+      }
+      const [lat, lon] = coords.get(st.stop_id)!;
+      const sched = midnight + seconds(st.arrival_time);
+      return {
+        seq: st.stop_sequence,
+        stopId: st.stop_id,
+        sched,
+        actual: sched + delay,
+        lat,
+        lon,
+      };
+    });
+
+    for (const [i, s] of stops.entries()) {
+      const first = i === 0;
+      const last = i === stops.length - 1;
+      visits.push({
+        service_date: serviceDate,
+        trip_id_performed: tripId,
+        trip_stop_sequence: String(i + 1),
+        scheduled_stop_sequence: s.seq,
+        stop_id: s.stopId,
+        schedule_arrival_time: iso(s.sched),
+        schedule_departure_time: iso(s.sched),
+        actual_arrival_time: first ? '' : iso(s.actual),
+        actual_departure_time: last ? '' : iso(s.actual + (first ? 0 : DWELL)),
+      });
+    }
+
+    // Fixes along straight lines between stops.
+    for (
+      let t = stops[0].actual;
+      t <= stops[stops.length - 1].actual;
+      t += FIX_STEP
+    ) {
+      const k = stops.findIndex((s) => s.actual > t);
+      const [a, b] = k <= 0 ? [stops[0], stops[0]] : [stops[k - 1], stops[k]];
+      const f =
+        b.actual > a.actual ? (t - a.actual) / (b.actual - a.actual) : 0;
+      fixes.push({
+        service_date: serviceDate,
+        trip_id_performed: tripId,
+        trip_id_scheduled: tripId,
+        vehicle_id: vehicle,
+        event_timestamp: iso(t),
+        latitude: (a.lat + (b.lat - a.lat) * f).toFixed(6),
+        longitude: (a.lon + (b.lon - a.lon) * f).toFixed(6),
+      });
+    }
+
+    // Each producer adds the delay already seen to the schedule, off by an
+    // error that grows with the horizon.
+    for (const p of PRODUCERS) {
+      for (const [i, s] of stops.entries()) {
+        for (
+          let ts = s.actual - LOOKAHEAD;
+          ts < s.actual;
+          ts += PREDICTION_STEP
+        ) {
+          const passed = stops.filter((v) => v.actual <= ts);
+          const seen = passed.length ? passed[passed.length - 1] : null;
+          const known = seen ? seen.actual - seen.sched : 0;
+          const horizon = s.actual - ts;
+          const error = horizon * (p.bias + gauss(rand) * p.spread);
+          const predicted = iso(Math.round(s.sched + known + error));
+          predictions.push({
+            service_date: serviceDate,
+            trip_id_performed: tripId,
+            trip_stop_sequence: String(i + 1),
+            scheduled_stop_sequence: s.seq,
+            producer: p.name,
+            prediction_timestamp: iso(ts),
+            trip_id_scheduled: tripId,
+            stop_id: s.stopId,
+            predicted_arrival_time: predicted,
+            predicted_departure_time: predicted,
+          });
+        }
+      }
+    }
+  }
+
+  const name = `mbta-demo-${serviceDate}`;
+  const tables = {
+    trips_performed: tripsPerformed,
+    stop_visits: visits,
+    vehicle_locations: fixes,
+    stop_time_predictions: predictions,
+  };
+  const datapackage = {
+    name,
+    title: `MBTA demo ${serviceDate}`,
+    resources: Object.keys(tables).map((t) => ({ name: t, path: `${t}.csv` })),
+  };
+  const zip = zipSync({
+    'datapackage.json': strToU8(JSON.stringify(datapackage, null, 2)),
+    ...Object.fromEntries(
+      Object.entries(tables).map(([t, rows]) => [`${t}.csv`, toCsv(rows)])
+    ),
+  });
+  return {
+    name: `${name}.zip`,
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zip),
+  };
+}

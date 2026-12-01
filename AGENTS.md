@@ -15,6 +15,7 @@ branch of [gtfs-zone/TIDES](https://github.com/gtfs-zone/TIDES).
 ```bash
 pnpm dev          # dev server on :8090
 pnpm check        # typecheck, lint, knip, vitest
+pnpm e2e          # screenshot specs (Playwright, web-common preset)
 pnpm vuln         # osv-scanner vulnerability gate
 ```
 
@@ -41,8 +42,12 @@ gtfs-zone-infra's `tofu/apps.tf`.
 
 - **Commits**: Conventional Commits, enforced by the `commit-msg` hook. Never add
   Co-Authored-By trailers. Setup is in [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Verification**: no Playwright or other browser automation. Stop at
-  `pnpm typecheck` / `pnpm build` and hand off; the user checks in the browser.
+- **Verification**: stop at `pnpm typecheck` / `pnpm build` and hand off; the
+  user checks in the browser.
+- **Screenshots**: `e2e/screenshots.spec.ts` loads web-common's MBTA demo feed
+  and a TIDES package built from it (`e2e/tides-fixture.ts`). `screenshots.yml`
+  runs it on pull requests and main (Argos) and on `v*` tags (also to
+  data.gtfs.zone/screenshots/accuracy-rt/).
 - **UI**: conventions live in gtfs-zone-web-common's `AGENTS.md`.
 - **Plans**: the central plan is `CURRENT_PLAN.md` in gtfs-zone-rt-archive.
   A local `CURRENT_PLAN.md` here is neither tracked nor gitignored: never
