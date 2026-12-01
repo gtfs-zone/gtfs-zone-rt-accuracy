@@ -12,12 +12,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run knip && pnpm run test",
-    "lint": "eslint src/ tests/ vite.config.js --max-warnings 0",
-    "lint:fix": "eslint src/ tests/ vite.config.js --fix",
-    "format": "prettier --write src/ tests/ vite.config.js",
+    "lint": "eslint src/ tests/ e2e/ vite.config.js playwright.config.ts --max-warnings 0",
+    "lint:fix": "eslint src/ tests/ e2e/ vite.config.js playwright.config.ts --fix",
+    "format": "prettier --write src/ tests/ e2e/ vite.config.js playwright.config.ts",
     "knip": "knip",
     "vuln": "sh scripts/vuln-gate.sh",
-    "commit": "cz commit"
+    "commit": "cz commit",
+    "e2e": "playwright test"
   },
   "keywords": [
     "gtfs",
@@ -29,7 +30,9 @@
   "author": "gtfs.zone contributors",
   "license": "AGPL-3.0-or-later",
   "devDependencies": {
+    "@argos-ci/playwright": "^7.10.3",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^24.19.0",
     "@types/papaparse": "^5.5.2",
@@ -37,6 +40,7 @@
     "eslint": "^10.11.0",
     "eslint-config-prettier": "^10.1.8",
     "knip": "^6.39.0",
+    "pmtiles": "^4.5.0",
     "prettier": "^3.9.9",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",

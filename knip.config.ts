@@ -7,7 +7,7 @@ const config: KnipConfig = {
     'src/worker/accuracy.worker.ts',
     'tests/**/*.test.ts',
   ],
-  project: ['src/**/*.{ts,css}', 'tests/**/*.ts'],
+  project: ['src/**/*.{ts,css}', 'tests/**/*.ts', 'e2e/**/*.ts'],
   ignoreDependencies: [
     // Global GeoJSON namespace, referenced without an import
     '@types/geojson',
