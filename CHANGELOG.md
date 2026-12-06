@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.5 (2026-12-06)
+
+### Fix
+
+- **deps**: update dependency gtfs-zone-web-common to v7.31.1
+- **deps**: update dependency gtfs-zone-web-common to v7.29.0
+
 ## v0.5.4 (2026-12-02)
 
 ### Fix
