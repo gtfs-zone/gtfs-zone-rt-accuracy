@@ -77,6 +77,12 @@ import {
 import { isMetric, type Metric } from './modules/metrics-format';
 import { resizeHorizonChart } from './modules/horizon-chart';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
+import {
+  checkIssues,
+  tripsNotInSchedule,
+  type CheckIssue,
+} from './modules/check';
+import { showCheckModal, updateCheckBadge } from './modules/check-modal';
 import { isBaseline, producerColor } from './modules/producer-colors';
 import { ReportView, type ReportViewState } from './modules/report-view';
 import { buildSearchGroups } from './modules/search-entries';
@@ -159,6 +165,8 @@ function storedMetric(): Metric {
 }
 
 let view: ReportViewState | null = null;
+/** The Check issues of the last load. */
+let issues: CheckIssue[] = [];
 let metric = storedMetric();
 
 function render(patch: Partial<ReportViewState>): void {
@@ -180,6 +188,10 @@ reportView.onMetric = (next) => {
 };
 
 reportView.onNavigate = (focus) => select(focus);
+reportView.onCheck = () => void showCheckModal(issues);
+document
+  .getElementById('check-btn')!
+  .addEventListener('click', () => void showCheckModal(issues));
 
 themeController.onThemeChange(() => {
   mapCtrl.refreshAccentColor();
@@ -540,6 +552,8 @@ async function load(
   worker = w;
   ready = null;
   fullReport = null;
+  issues = [];
+  updateCheckBadge(issues);
   // The old schedule's worker goes before the new one is built.
   gtfsFeed?.release();
   gtfsFeed = null;
@@ -559,7 +573,7 @@ async function load(
     timeZone: 'UTC',
     status: t('load.progress', { done: 0, total: 1 }),
     report: null,
-    gpsMissing: false,
+    issueCount: 0,
     metric,
     feed: null,
     filter: { type: 'home' },
@@ -603,6 +617,7 @@ async function load(
     render({ status: t('load.gtfsLoading') });
 
     let cached: CachedLoad | null = null;
+    let gtfsError: string | null = null;
     try {
       cached = await loadGtfs(
         choice,
@@ -620,11 +635,8 @@ async function load(
     } catch (err) {
       // A superseded load's GTFS is aborted on purpose.
       if (gen === generation) {
-        notify.warning(
-          t('load.gtfsFailed', {
-            reason: String((err as Error).message ?? err),
-          })
-        );
+        gtfsError = String((err as Error).message ?? err);
+        notify.warning(t('load.gtfsFailed', { reason: gtfsError }));
       }
     }
     const gtfs = cached?.feed ?? null;
@@ -639,6 +651,27 @@ async function load(
     if (cached?.storeError) {
       notify.warning(cached.storeError);
     }
+    // The trip check is not worth failing the load over.
+    const missingTrips = gtfs
+      ? await tripsNotInSchedule(gtfs, loaded.trips).catch((err: unknown) => {
+          console.error('[Check] trip lookup failed:', err);
+          return [];
+        })
+      : [];
+    if (gen !== generation) {
+      return;
+    }
+    issues = checkIssues({
+      snapshot:
+        choice.kind === 'upload' && choice.gtfs
+          ? choice.gtfs.label
+          : (loaded.metas[loaded.metas.length - 1]?.gtfs ?? null),
+      scheduleMissing: gtfs ? null : (gtfsError ?? ''),
+      dropped: loaded.dropped,
+      tripsNotInSchedule: missingTrips,
+    });
+    updateCheckBadge(issues);
+    render({ issueCount: issues.filter((i) => i.row.count > 0).length });
     const timeZone = gtfs?.agencies[0]?.timezone || 'UTC';
     gtfsFeed = gtfs;
     if (gtfs) {
@@ -673,7 +706,7 @@ async function load(
       return;
     }
     fullReport = scored.report;
-    render({ report: scored.report, status: null, gpsMissing: !gtfs });
+    render({ report: scored.report, status: null });
     timeline.setProducers(scored.report.producers);
     notify.success(t('load.loaded', { label }));
     if (filter.type !== 'home') {

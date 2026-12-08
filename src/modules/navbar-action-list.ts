@@ -24,6 +24,14 @@ export const NAVBAR_ACTIONS: NavbarAction[] = [
   { kind: 'locale', id: 'locale-toggle' },
   {
     kind: 'icon',
+    id: 'check-btn',
+    label: t('nav.check'),
+    icon: renderNavIcon('check'),
+    badgeId: 'check-count-badge',
+    badgeClass: 'badge-warning',
+  },
+  {
+    kind: 'icon',
     id: 'help-btn',
     label: t('nav.guide'),
     icon: renderNavIcon('guide'),

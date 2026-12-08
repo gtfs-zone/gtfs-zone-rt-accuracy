@@ -19,7 +19,7 @@ export interface CheckIssue {
 export interface CheckInput {
   /** The GTFS snapshot the packages name, or null when they name none. */
   snapshot: string | null;
-  /** Why the snapshot is missing; null when it loaded. */
+  /** Why the snapshot is missing ('' when unknown); null when it loaded. */
   scheduleMissing: string | null;
   dropped: DroppedPredictions[];
   /** [trip_id, service_date] of the package trips the snapshot lacks. */
@@ -80,7 +80,7 @@ export function checkIssues(input: CheckInput): CheckIssue[] {
             {
               id: 'schedule',
               label: input.snapshot ?? t('check.schedule.none'),
-              detail: input.scheduleMissing,
+              detail: input.scheduleMissing || undefined,
             },
           ]
     ),

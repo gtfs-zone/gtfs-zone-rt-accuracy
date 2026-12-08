@@ -31,7 +31,8 @@ export interface ReportViewState {
   /** Set while loading or scoring. */
   status: string | null;
   report: Report | null;
-  gpsMissing: boolean;
+  /** Issues in the Check modal with any instances. */
+  issueCount: number;
   metric: Metric;
   /** Route and stop names; null without a GTFS snapshot. */
   feed: GTFSScheduled | null;
@@ -157,6 +158,8 @@ function metricPicker(metric: Metric): string {
 export class ReportView {
   /** Called when the reader picks another metric. */
   onMetric: ((metric: Metric) => void) | null = null;
+  /** Called when the summary's Check link is clicked. */
+  onCheck: (() => void) | null = null;
   /** Called when a By route row or a breadcrumb is clicked. */
   onNavigate: ((focus: MapFocus) => void) | null = null;
 
@@ -171,6 +174,10 @@ export class ReportView {
   ) {
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
+      if (target.closest('[data-open-check]')) {
+        this.onCheck?.();
+        return;
+      }
       const btn = target.closest<HTMLElement>('[data-metric]');
       if (btn?.dataset.metric) {
         this.onMetric?.(btn.dataset.metric as Metric);
@@ -213,13 +220,10 @@ export class ReportView {
           })
         )}</p>`
       );
-      if (r.counts.unresolvedPredictions) {
+      if (state.issueCount > 0) {
         parts.push(
-          `<p class="text-xs text-warning">${escapeHtml(t('report.unresolved', { n: r.counts.unresolvedPredictions.toLocaleString() }))}</p>`
+          `<p class="text-xs text-warning">${escapeHtml(t('report.issues', { count: state.issueCount, n: state.issueCount }))} <button type="button" class="link" data-open-check>${escapeHtml(t('report.openCheck'))}</button></p>`
         );
-      }
-      if (state.gpsMissing) {
-        parts.push(`<p class="text-xs opacity-70">${t('report.noGps')}</p>`);
       }
       if (r.counts.samples === 0) {
         parts.push(`<p class="text-sm">${t('report.noSamples')}</p>`);
