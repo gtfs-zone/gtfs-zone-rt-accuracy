@@ -1,5 +1,6 @@
 /** Messages between the page and `accuracy.worker.ts`. */
 
+import type { DroppedPredictions } from '../metrics/dataset';
 import type { Ghost } from '../metrics/ghosts';
 import type { Report, ScoreFilter } from '../metrics/score';
 import type { TimelineDay } from '../metrics/timeline';
@@ -57,6 +58,9 @@ export type ResponseBody =
       type: 'loaded';
       metas: PackageMeta[];
       predictions: number;
+      dropped: DroppedPredictions[];
+      /** [trip_id, service_date] of every trip, for the schedule check. */
+      trips: [string, string][];
     }
   | { type: 'report'; report: Report }
   | { type: 'frame'; vehicles: FrameVehicle[]; ghosts: Ghost[] }

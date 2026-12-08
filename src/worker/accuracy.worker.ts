@@ -61,7 +61,13 @@ async function load(req: Extract<Request, { type: 'load' }>): Promise<void> {
         ]
     )
   );
-  post(id, { type: 'loaded', metas, predictions });
+  post(id, {
+    type: 'loaded',
+    metas,
+    predictions,
+    dropped: dataset.dropped,
+    trips: dataset.tripList.map((trip) => [trip.tripId, trip.serviceDate]),
+  });
 }
 
 function timelineRequest(
