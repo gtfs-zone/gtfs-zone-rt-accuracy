@@ -12,6 +12,7 @@ export const en = {
   'nav.theme': 'Toggle theme',
   'nav.guide': 'Guide',
   'nav.load': 'Load',
+  'nav.check': 'Check',
 
   'search.vehicles': 'Vehicles',
 
@@ -70,10 +71,33 @@ export const en = {
 
   'report.summary':
     '{trips} trips, {visits} stop visits scored, {samples} samples.',
-  'report.unresolved':
-    '{n} prediction rows could not be matched to a scheduled trip and stop.',
   'report.noSamples':
     'No stop visit has both a prediction and an actual time, so there is nothing to score.',
+  'report.issues_one': '1 issue leaves data out of the scores or the map.',
+  'report.issues_other': '{n} issues leave data out of the scores or the map.',
+  'report.openCheck': 'Open Check',
+
+  'check.title': 'Check',
+  'check.schedule.label': 'GTFS snapshot missing',
+  'check.schedule.why':
+    'Without it the gps baseline is off, and routes and stops show as ids.',
+  'check.schedule.none': 'No snapshot named by the packages',
+  'check.unresolved.label': 'Predictions with no trip or stop',
+  'check.unresolved.why':
+    'Prediction rows lacking a trip id, a stop sequence or a prediction_timestamp are left out of the scores.',
+  'check.offVisit.label': 'Predictions with no stop visit',
+  'check.offVisit.why':
+    'No stop_visits row has their trip and stop, so there is no actual time to score them against.',
+  'check.notInSchedule.label': 'Trips not in the GTFS snapshot',
+  'check.notInSchedule.why':
+    'The packages name trips the snapshot does not have: they may have been built against another schedule version.',
+  'check.noTripId': '(no trip id)',
+  'check.droppedDetail_one': '{date}, 1 row, {reason}',
+  'check.droppedDetail_other': '{date}, {rows} rows, {reason}',
+  'check.reason.trip': 'no trip id',
+  'check.reason.sequence': 'no stop sequence',
+  'check.reason.timestamp': 'no prediction_timestamp',
+  'check.reason.visit': 'no stop visit',
   'report.metric': 'Metric',
   'report.overall': 'Overall',
   'report.byHorizon': 'By horizon (minutes before the actual time)',
@@ -85,8 +109,6 @@ export const en = {
   'report.producer': 'Producer',
   'report.method':
     'Each stop visit is sampled every minute from its first prediction to its actual time. Errors are predicted minus actual, in minutes; a positive bias means late. A sample counts only when every producer had a prediction; coverage is the share of samples where one did.',
-  'report.noGps':
-    'The gps baseline needs the GTFS snapshot, which did not load.',
 
   'metric.mae': 'MAE',
   'metric.median': 'Median',

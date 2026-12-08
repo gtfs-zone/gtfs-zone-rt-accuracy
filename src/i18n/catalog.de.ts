@@ -15,6 +15,7 @@ export const de: Translation<typeof en> = {
   'nav.theme': 'Design wechseln',
   'nav.guide': 'Anleitung',
   'nav.load': 'Laden',
+  'nav.check': 'Prüfen',
 
   'search.vehicles': 'Fahrzeuge',
 
@@ -75,10 +76,35 @@ export const de: Translation<typeof en> = {
 
   'report.summary':
     '{trips} Fahrten, {visits} Halte bewertet, {samples} Stichproben.',
-  'report.unresolved':
-    '{n} Prognosezeilen konnten keiner geplanten Fahrt und Haltestelle zugeordnet werden.',
   'report.noSamples':
     'Kein Halt hat sowohl eine Prognose als auch eine Ist-Zeit, daher gibt es nichts zu bewerten.',
+  'report.issues_one':
+    '1 Problem hält Daten aus den Bewertungen oder der Karte heraus.',
+  'report.issues_other':
+    '{n} Probleme halten Daten aus den Bewertungen oder der Karte heraus.',
+  'report.openCheck': 'Prüfen öffnen',
+
+  'check.title': 'Prüfen',
+  'check.schedule.label': 'GTFS-Momentaufnahme fehlt',
+  'check.schedule.why':
+    'Ohne sie ist die gps-Referenz aus, und Linien und Haltestellen erscheinen als IDs.',
+  'check.schedule.none': 'Die Pakete nennen keine Momentaufnahme',
+  'check.unresolved.label': 'Prognosen ohne Fahrt oder Haltestelle',
+  'check.unresolved.why':
+    'Prognosezeilen ohne Fahrt-ID, Haltestellennummer oder prediction_timestamp fließen nicht in die Bewertung ein.',
+  'check.offVisit.label': 'Prognosen ohne Halt',
+  'check.offVisit.why':
+    'Keine stop_visits-Zeile hat ihre Fahrt und Haltestelle, also gibt es keine Ist-Zeit zum Vergleich.',
+  'check.notInSchedule.label': 'Fahrten nicht in der GTFS-Momentaufnahme',
+  'check.notInSchedule.why':
+    'Die Pakete nennen Fahrten, die die Momentaufnahme nicht hat: Sie wurden womöglich gegen eine andere Fahrplanversion erstellt.',
+  'check.noTripId': '(keine Fahrt-ID)',
+  'check.droppedDetail_one': '{date}, 1 Zeile, {reason}',
+  'check.droppedDetail_other': '{date}, {rows} Zeilen, {reason}',
+  'check.reason.trip': 'keine Fahrt-ID',
+  'check.reason.sequence': 'keine Haltestellennummer',
+  'check.reason.timestamp': 'kein prediction_timestamp',
+  'check.reason.visit': 'kein Halt',
   'report.metric': 'Kennzahl',
   'report.overall': 'Gesamt',
   'report.byHorizon': 'Nach Horizont (Minuten vor der Ist-Zeit)',
@@ -90,8 +116,6 @@ export const de: Translation<typeof en> = {
   'report.producer': 'Erzeuger',
   'report.method':
     'Jeder Halt wird jede Minute von seiner ersten Prognose bis zu seiner Ist-Zeit abgetastet. Fehler sind Prognose minus Ist-Zeit, in Minuten; ein positiver Bias bedeutet verspätet. Eine Stichprobe zählt nur, wenn jeder Erzeuger eine Prognose hatte; die Abdeckung ist der Anteil der Stichproben, in denen er eine hatte.',
-  'report.noGps':
-    'Die gps-Referenz benötigt die GTFS-Momentaufnahme, die nicht geladen werden konnte.',
 
   'metric.mae': 'MAE',
   'metric.median': 'Median',

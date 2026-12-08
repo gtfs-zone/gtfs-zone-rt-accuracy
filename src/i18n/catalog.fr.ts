@@ -15,6 +15,7 @@ export const fr: Translation<typeof en> = {
   'nav.theme': 'Changer de thème',
   'nav.guide': 'Guide',
   'nav.load': 'Charger',
+  'nav.check': 'Vérifier',
 
   'search.vehicles': 'Véhicules',
 
@@ -74,10 +75,35 @@ export const fr: Translation<typeof en> = {
 
   'report.summary':
     '{trips} courses, {visits} passages évalués, {samples} échantillons.',
-  'report.unresolved':
-    '{n} lignes de prédiction n’ont pu être associées à une course et un arrêt planifiés.',
   'report.noSamples':
     'Aucun passage n’a à la fois une prédiction et une heure réelle : rien à évaluer.',
+  'report.issues_one':
+    '1 problème laisse des données hors des scores ou de la carte.',
+  'report.issues_other':
+    '{n} problèmes laissent des données hors des scores ou de la carte.',
+  'report.openCheck': 'Ouvrir Vérifier',
+
+  'check.title': 'Vérifier',
+  'check.schedule.label': 'Instantané GTFS manquant',
+  'check.schedule.why':
+    'Sans lui, la référence gps est désactivée et les lignes et arrêts s’affichent par leur id.',
+  'check.schedule.none': 'Aucun instantané nommé par les paquets',
+  'check.unresolved.label': 'Prédictions sans course ni arrêt',
+  'check.unresolved.why':
+    'Les lignes de prédiction sans id de course, sans numéro d’arrêt ou sans prediction_timestamp sont exclues des scores.',
+  'check.offVisit.label': 'Prédictions sans passage à l’arrêt',
+  'check.offVisit.why':
+    'Aucune ligne de stop_visits ne porte leur course et leur arrêt : il n’y a pas d’heure réelle à laquelle les comparer.',
+  'check.notInSchedule.label': 'Courses absentes de l’instantané GTFS',
+  'check.notInSchedule.why':
+    'Les paquets nomment des courses que l’instantané n’a pas : ils ont peut-être été construits sur une autre version de l’horaire.',
+  'check.noTripId': '(pas d’id de course)',
+  'check.droppedDetail_one': '{date}, 1 ligne, {reason}',
+  'check.droppedDetail_other': '{date}, {rows} lignes, {reason}',
+  'check.reason.trip': 'pas d’id de course',
+  'check.reason.sequence': 'pas de numéro d’arrêt',
+  'check.reason.timestamp': 'pas de prediction_timestamp',
+  'check.reason.visit': 'pas de passage à l’arrêt',
   'report.metric': 'Mesure',
   'report.overall': 'Ensemble',
   'report.byHorizon': 'Par horizon (minutes avant l’heure réelle)',
@@ -89,8 +115,6 @@ export const fr: Translation<typeof en> = {
   'report.producer': 'Producteur',
   'report.method':
     'Chaque passage est échantillonné chaque minute, de sa première prédiction à son heure réelle. Les erreurs sont prédit moins réel, en minutes ; un biais positif signifie en retard. Un échantillon ne compte que si chaque producteur avait une prédiction ; la couverture est la part des échantillons où il en avait une.',
-  'report.noGps':
-    'La référence gps nécessite l’instantané GTFS, qui n’a pas pu être chargé.',
 
   'metric.mae': 'EAM',
   'metric.median': 'Médiane',
