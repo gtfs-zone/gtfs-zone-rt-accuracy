@@ -36,6 +36,32 @@ describe('dataset', () => {
     expect(data.unresolvedPredictions).toBe(0);
   });
 
+  it('tallies the prediction rows it leaves out, per trip and reason', () => {
+    const pkg = fixturePackage();
+    const header =
+      'service_date,trip_id_performed,trip_stop_sequence,scheduled_stop_sequence,producer,prediction_timestamp,trip_id_scheduled,stop_id,predicted_arrival_time';
+    pkg.stop_time_predictions.push(
+      ...csv(
+        [
+          header,
+          // No prediction_timestamp, and a stop the package never visits.
+          `${D},T1,3,30,p,,T1,C,${iso('10:20')}`,
+          `${D},T1,7,,p,${iso('10:00')},T1,G,${iso('10:40')}`,
+          // A trip with no stop visits at all.
+          `${D},T9,1,10,p,${iso('10:00')},T9,A,${iso('10:05')}`,
+          `${D},T9,2,20,p,${iso('10:00')},T9,B,${iso('10:15')}`,
+        ].join('\n')
+      )
+    );
+    const data = buildDataset([pkg]);
+    expect(data.unresolvedPredictions).toBe(2);
+    expect(data.dropped).toEqual([
+      { serviceDate: D, tripId: 'T1', reason: 'timestamp', rows: 1 },
+      { serviceDate: D, tripId: 'T1', reason: 'sequence', rows: 1 },
+      { serviceDate: D, tripId: 'T9', reason: 'visit', rows: 2 },
+    ]);
+  });
+
   it('takes stop visits from the actuals package when given', () => {
     const actuals = {
       trips_performed: csv(

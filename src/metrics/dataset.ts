@@ -95,6 +95,23 @@ export interface Dataset {
   producers: string[];
   /** Prediction rows whose trip or stop could not be resolved. */
   unresolvedPredictions: number;
+  /** Prediction rows left out of the scores, per trip and reason. */
+  dropped: DroppedPredictions[];
+}
+
+/**
+ * Why a prediction row is left out: no trip id, no stop sequence, no
+ * prediction_timestamp, or no stop visit for its trip and stop.
+ */
+export type DropReason = 'trip' | 'sequence' | 'timestamp' | 'visit';
+
+/** Prediction rows of one trip left out for one reason. */
+export interface DroppedPredictions {
+  serviceDate: string;
+  /** The scheduled trip_id, else trip_id_performed, else ''. */
+  tripId: string;
+  reason: DropReason;
+  rows: number;
 }
 
 /** Rows `[start, end)` of `producer` among visit number `g`'s predictions. */
@@ -217,6 +234,7 @@ export class DatasetBuilder {
   private strings = new Interner();
   private producerIds = new Interner();
   private unresolvedPredictions = 0;
+  private dropped = new Map<string, DroppedPredictions>();
 
   private predKey = new Grow(Int32Array);
   private predSeq = new Grow(Int32Array);
@@ -371,6 +389,12 @@ export class DatasetBuilder {
       const ts = epoch(r.prediction_timestamp);
       if (!tripId || seq === null || ts === null) {
         this.unresolvedPredictions++;
+        this.drop(
+          r.service_date ?? '',
+          tripId ?? '',
+          !tripId ? 'trip' : seq === null ? 'sequence' : 'timestamp',
+          1
+        );
         continue;
       }
       this.predKey.push(this.keys.id(tripKey(r.service_date ?? '', tripId)));
@@ -404,6 +428,21 @@ export class DatasetBuilder {
       this.fixKey.push(
         tripId ? this.keys.id(tripKey(serviceDate, tripId)) : -1
       );
+    }
+  }
+
+  private drop(
+    serviceDate: string,
+    tripId: string,
+    reason: DropReason,
+    rows: number
+  ): void {
+    const key = `${tripKey(serviceDate, tripId)}|${reason}`;
+    const known = this.dropped.get(key);
+    if (known) {
+      known.rows += rows;
+    } else {
+      this.dropped.set(key, { serviceDate, tripId, reason, rows });
     }
   }
 
@@ -444,6 +483,17 @@ export class DatasetBuilder {
     }
     for (let g = 0; g < visits; g++) {
       predStart[g + 1] += predStart[g];
+    }
+    const offVisit = new Map<number, number>();
+    for (let i = 0; i < n; i++) {
+      if (visitOf[i] < 0) {
+        offVisit.set(keyCol[i], (offVisit.get(keyCol[i]) ?? 0) + 1);
+      }
+    }
+    for (const [keyId, rows] of offVisit) {
+      const key = this.keys.strs[keyId];
+      const bar = key.indexOf('|');
+      this.drop(key.slice(0, bar), key.slice(bar + 1), 'visit', rows);
     }
     const kept = predStart[visits];
     const order = new Uint32Array(kept);
@@ -558,6 +608,7 @@ export class DatasetBuilder {
       fixTrips: Uint32Array.from(withFixes),
       producers,
       unresolvedPredictions: this.unresolvedPredictions,
+      dropped: [...this.dropped.values()],
     };
   }
 }
