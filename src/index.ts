@@ -426,7 +426,6 @@ const SKIP_TABLES = [
   'transfers',
   'translations',
   'frequencies',
-  'pathways',
   'levels',
   'attributions',
   'fare_attributes',
