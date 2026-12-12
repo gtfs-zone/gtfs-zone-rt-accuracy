@@ -46,8 +46,8 @@ gtfs-zone-infra's `tofu/apps.tf`.
   user checks in the browser.
 - **Screenshots**: `e2e/screenshots.spec.ts` loads web-common's MBTA demo feed
   and a TIDES package built from it (`e2e/tides-fixture.ts`). `screenshots.yml`
-  runs it on pull requests and main (Argos) and on `v*` tags (also to
-  data.gtfs.zone/screenshots/accuracy-rt/).
+  runs it on `v*` tags (Argos, plus data.gtfs.zone/screenshots/accuracy-rt/)
+  and on manual runs (Argos only).
 - **UI**: conventions live in gtfs-zone-web-common's `AGENTS.md`.
 - **Plans**: the central plan is `CURRENT_PLAN.md` in gtfs-zone-rt-archive.
   A local `CURRENT_PLAN.md` here is neither tracked nor gitignored: never
