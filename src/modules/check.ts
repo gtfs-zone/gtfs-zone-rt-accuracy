@@ -33,8 +33,8 @@ function issue(key: IssueKey, instances: IssueInstance[]): CheckIssue {
     row: {
       key,
       severity: 'warning',
-      label: t(`check.${key}.label` as const),
-      why: t(`check.${key}.why` as const),
+      labelHtml: t.html(`check.${key}.label` as const),
+      whyHtml: t.html(`check.${key}.why` as const),
       count: instances.length,
     },
     instances,

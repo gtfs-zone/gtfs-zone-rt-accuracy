@@ -52,9 +52,9 @@ export async function showCheckModal(issues: CheckIssue[]): Promise<void> {
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-check-instances]')!,
       {
-        title: issue.row.label,
+        titleHtml: issue.row.labelHtml,
         severity: issue.row.severity,
-        why: issue.row.why,
+        whyHtml: issue.row.whyHtml,
         instances: issue.instances,
         onBack: () => showList(root),
       }
