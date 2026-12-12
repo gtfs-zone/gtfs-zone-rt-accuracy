@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.6 (2026-12-12)
+
+### Fix
+
+- **deps**: update gtfs-zone-web-common to v11.1.0
+- **deps**: update gtfs-zone-web-common to v9.0.0
+
 ## v0.5.5 (2026-12-06)
 
 ### Fix
