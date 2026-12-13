@@ -43,17 +43,16 @@ ${D},T1,3,30,C,${iso('10:20')},${iso('10:20')},${iso('10:25')},
 
 /**
  * Prediction rows for stop C as [time, predicted]; an empty predicted time is
- * a withdrawal. Without `scheduled_stop_sequence`, as packages published
- * before that column existed.
+ * a withdrawal.
  */
 export function predictions(rows: [string, string | null][]): Row[] {
   const lines = rows.map(([t, p]) => {
     const v = p ? iso(p) : '';
-    return `${D},T1,3,p,${iso(t)},T1,C,${v},${v}`;
+    return `${D},T1,3,30,p,${iso(t)},T1,C,${v},${v}`;
   });
   return csv(
     [
-      'service_date,trip_id_performed,trip_stop_sequence,producer,prediction_timestamp,trip_id_scheduled,stop_id,predicted_arrival_time,predicted_departure_time',
+      'service_date,trip_id_performed,trip_stop_sequence,scheduled_stop_sequence,producer,prediction_timestamp,trip_id_scheduled,stop_id,predicted_arrival_time,predicted_departure_time',
       ...lines,
     ].join('\n')
   );

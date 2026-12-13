@@ -26,7 +26,7 @@ function onlyTrip() {
 }
 
 describe('dataset', () => {
-  it('resolves scheduled_stop_sequence through the package stop_visits', () => {
+  it('joins predictions on scheduled_stop_sequence', () => {
     const data = buildDataset([fixturePackage()]);
     expect(data.producers).toEqual(['p']);
     // Both rows land on the visit at stop_sequence 30, the trip's third.
@@ -34,6 +34,16 @@ describe('dataset', () => {
     expect(data.predStart[g + 1] - data.predStart[g]).toBe(2);
     expect(data.predictions.ts.length).toBe(2);
     expect(data.unresolvedPredictions).toBe(0);
+  });
+
+  it('drops predictions without scheduled_stop_sequence', () => {
+    const pkg = fixturePackage();
+    for (const r of pkg.stop_time_predictions) {
+      delete r.scheduled_stop_sequence;
+    }
+    const data = buildDataset([pkg]);
+    expect(data.predictions.ts.length).toBe(0);
+    expect(data.unresolvedPredictions).toBe(2);
   });
 
   it('takes stop visits from the actuals package when given', () => {
