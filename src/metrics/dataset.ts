@@ -239,7 +239,6 @@ export class DatasetBuilder {
   // State of the package being fed.
   private role: 'predictions' | 'actuals' = 'predictions';
   private performed = new Map<string, PerformedTrip>();
-  private seqs = new Map<string, number>();
   private pkgTrips = new Map<string, Trip>();
   private seen = new Set<string>();
 
@@ -255,7 +254,6 @@ export class DatasetBuilder {
   beginPackage(role: 'predictions' | 'actuals'): void {
     this.role = role;
     this.performed = new Map();
-    this.seqs = new Map();
     this.pkgTrips = new Map();
     this.seen = new Set();
   }
@@ -285,7 +283,6 @@ export class DatasetBuilder {
       }
     }
     this.performed = new Map();
-    this.seqs = new Map();
     this.pkgTrips = new Map();
     this.seen = new Set();
   }
@@ -302,22 +299,11 @@ export class DatasetBuilder {
   }
 
   private stopVisits(rows: Row[]): void {
-    const takeVisits = this.role === 'actuals' || !this.hasActuals;
+    if (this.role === 'predictions' && this.hasActuals) {
+      return;
+    }
     for (const r of rows) {
-      // Predictions written before `scheduled_stop_sequence` was added to
-      // the table resolve it through their own package's stop_visits.
-      if (this.role === 'predictions') {
-        const seq = int(r.scheduled_stop_sequence);
-        if (seq !== null) {
-          this.seqs.set(
-            `${r.service_date}|${r.trip_id_performed}|${r.trip_stop_sequence}`,
-            seq
-          );
-        }
-      }
-      if (takeVisits) {
-        this.visit(r);
-      }
+      this.visit(r);
     }
   }
 
@@ -362,12 +348,7 @@ export class DatasetBuilder {
   private stopTimePredictions(rows: Row[]): void {
     for (const r of rows) {
       const tripId = scheduledTripId(r, this.performed);
-      const seq =
-        int(r.scheduled_stop_sequence) ??
-        this.seqs.get(
-          `${r.service_date}|${r.trip_id_performed}|${r.trip_stop_sequence}`
-        ) ??
-        null;
+      const seq = int(r.scheduled_stop_sequence);
       const ts = epoch(r.prediction_timestamp);
       if (!tripId || seq === null || ts === null) {
         this.unresolvedPredictions++;
