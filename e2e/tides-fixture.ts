@@ -7,13 +7,14 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { strToU8, unzipSync, zipSync } from 'fflate';
+import { unzipSync } from 'fflate';
 import Papa from 'papaparse';
 import {
   FEEDS,
   fixturePath,
   mbtaDemoManifest,
 } from 'gtfs-zone-web-common/testing/helpers.js';
+import type { ArchiveDay } from '../src/modules/archive-index';
 
 type Row = Record<string, string>;
 
@@ -55,10 +56,6 @@ function seconds(time: string): number {
   return h * 3600 + m * 60 + s;
 }
 
-function toCsv(rows: Row[]): Uint8Array {
-  return strToU8(Papa.unparse(rows));
-}
-
 interface Stop {
   seq: string;
   stopId: string;
@@ -69,12 +66,17 @@ interface Stop {
   lon: number;
 }
 
-/** The package as one zip, ready for `setInputFiles`. */
-export function mbtaDemoTides(): {
-  name: string;
-  mimeType: string;
-  buffer: Buffer;
-} {
+/** One day of an archive feed, as the files the archive serves for it. */
+export interface ArchivedDay {
+  date: string;
+  /** The day's entry in the archive's `index.json`. */
+  entry: ArchiveDay;
+  /** File contents by path within the package. */
+  files: Map<string, string>;
+}
+
+/** The package, naming `gtfsUrl` as the GTFS it was built against. */
+export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
   const { dates, servicesByDay, routesByMode } = mbtaDemoManifest();
   const routes = new Set([
     ...routesByMode.subway,
@@ -228,16 +230,20 @@ export function mbtaDemoTides(): {
     name,
     title: `MBTA demo ${serviceDate}`,
     resources: Object.keys(tables).map((t) => ({ name: t, path: `${t}.csv` })),
+    gtfs_zone: { gtfs: gtfsUrl },
   };
-  const zip = zipSync({
-    'datapackage.json': strToU8(JSON.stringify(datapackage, null, 2)),
-    ...Object.fromEntries(
-      Object.entries(tables).map(([t, rows]) => [`${t}.csv`, toCsv(rows)])
-    ),
-  });
   return {
-    name: `${name}.zip`,
-    mimeType: 'application/zip',
-    buffer: Buffer.from(zip),
+    date: serviceDate,
+    entry: {
+      trips: tripsPerformed.length,
+      predictions: predictions.length,
+      coverage: 1,
+    },
+    files: new Map([
+      ['datapackage.json', JSON.stringify(datapackage)],
+      ...Object.entries(tables).map(
+        ([t, rows]) => [`${t}.csv`, Papa.unparse(rows)] as const
+      ),
+    ]),
   };
 }

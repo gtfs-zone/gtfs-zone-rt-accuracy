@@ -46,7 +46,7 @@ export function readHash(): LinkState | null {
   return { feed, from, to, focus: readFocus(params) };
 }
 
-/** The hash for a selection and focus; '' for uploads, which have no link. */
+/** The hash for a selection and focus; '' with nothing loaded. */
 export function hashFor(
   selection: ArchiveSelection | null,
   focus: MapFocus = { type: 'home' }

@@ -14,9 +14,6 @@ importers:
       daisyui:
         specifier: ^5.7.46
         version: 5.8.3
-      fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
       gtfs-realtime-bindings:
         specifier: ^2.2.0
         version: 2.2.0
@@ -63,6 +60,9 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.1.9(eslint@10.16.0(jiti@2.7.0))
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       knip:
         specifier: ^6.39.0
         version: 6.49.0

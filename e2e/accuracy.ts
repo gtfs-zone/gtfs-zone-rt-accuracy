@@ -1,24 +1,28 @@
 /**
  * Steps for the screenshot specs, on top of the shared helpers in
- * gtfs-zone-web-common/testing: loading the MBTA demo feed and a TIDES package
- * built from it, and waiting for the scores and the map.
+ * gtfs-zone-web-common/testing: serving the MBTA demo feed and a TIDES package
+ * built from it as the archive, loading them, and waiting for the scores and
+ * the map.
  */
 
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import {
   FEEDS,
   fixturePath,
-  loadFeedFile,
   preparePage,
   waitForMapIdle,
 } from 'gtfs-zone-web-common/testing/helpers.js';
 import { CONFIG } from '../src/config';
-import { mbtaDemoTides } from './tides-fixture';
+import type { ArchiveIndex } from '../src/modules/archive-index';
+import { mbtaDemoTides, type ArchivedDay } from './tides-fixture';
 
 const MAP_PATH = 'gtfsAccuracy.mapCtrl.map';
 
+const FEED = 'mbta-demo';
+const GTFS_URL = `${CONFIG.ARCHIVE_BASE}/gtfs/${FEED}.zip`;
+
 /** Built once per worker; every test loads the same bytes. */
-let tides: ReturnType<typeof mbtaDemoTides> | null = null;
+let tides: ArchivedDay | null = null;
 
 /** Wait for the map to come to rest, then a pause for CSS transitions. */
 export async function settle(page: Page, extraMs = 800): Promise<void> {
@@ -34,27 +38,54 @@ async function waitForScores(page: Page): Promise<void> {
   });
 }
 
+/** Serve an archive that holds `day` of `FEED`, and its GTFS. */
+async function mockArchive(page: Page, day: ArchivedDay): Promise<void> {
+  const index: ArchiveIndex = {
+    feeds: {
+      [FEED]: { producer: 'agency', dates: { [day.date]: day.entry } },
+    },
+  };
+  const prefix = `/tides/${FEED}/${day.date}/`;
+  await page.route(`${CONFIG.ARCHIVE_BASE}/**`, (route) => {
+    const url = route.request().url();
+    if (url === GTFS_URL) {
+      return route.fulfill({
+        path: fixturePath(FEEDS.mbtaDemo),
+        contentType: 'application/zip',
+      });
+    }
+    const { pathname } = new URL(url);
+    if (pathname === '/index.json') {
+      return route.fulfill({ json: index });
+    }
+    const body = pathname.startsWith(prefix)
+      ? day.files.get(pathname.slice(prefix.length))
+      : undefined;
+    return body === undefined
+      ? route.fulfill({ status: 404 })
+      : route.fulfill({ body });
+  });
+}
+
 /**
- * Open the app with an empty archive index, then load the MBTA demo GTFS
- * through the shared load modal and the package in the step after it.
+ * Open the app on a mocked archive, then load its one day through the shared
+ * load modal and the date step after it.
  */
 export async function openScores(
   page: Page,
   testInfo: TestInfo
 ): Promise<void> {
-  tides ??= mbtaDemoTides();
+  tides ??= mbtaDemoTides(GTFS_URL);
   await preparePage(page, testInfo, { helpPages: ['welcome'] });
-  await page.route(`${CONFIG.ARCHIVE_BASE}/**`, (route) =>
-    route.fulfill({ status: 200, json: { feeds: {} } })
-  );
+  await mockArchive(page, tides);
   await page.goto('/');
   await page.click('#load-btn');
-  await loadFeedFile(page, fixturePath(FEEDS.mbtaDemo));
-  const step = page
+  await page.locator(`[data-offer-id="${FEED}"]`).click();
+  await page
     .locator('.modal-open, dialog[open]')
-    .filter({ has: page.locator('#load-package') });
-  await step.locator('#load-package').setInputFiles(tides);
-  await step.getByRole('button', { name: 'Load', exact: true }).click();
+    .filter({ has: page.locator('#load-from') })
+    .getByRole('button', { name: 'Load', exact: true })
+    .click();
   await waitForScores(page);
   await settle(page);
 }

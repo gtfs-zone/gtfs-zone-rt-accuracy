@@ -1,9 +1,8 @@
 /**
- * Streams TIDES packages from the archive or from uploaded files into a
- * `DatasetBuilder`, one table at a time, so no table is held whole.
+ * Streams TIDES packages from the archive into a `DatasetBuilder`, one table
+ * at a time, so no table is held whole.
  */
 
-import { Unzip, UnzipInflate } from 'fflate';
 import { CONFIG } from '../config';
 import { TABLE_ORDER, type DatasetBuilder } from '../metrics/dataset';
 import { streamCsv } from './csv';
@@ -16,101 +15,24 @@ interface DataPackage {
   gtfs_zone?: { coverage?: PackageMeta['coverage']; gtfs?: string };
 }
 
-/** Opens a file of the package by path, or null when it is missing. */
-type Opener = (path: string) => Promise<ReadableStream<Uint8Array> | null>;
-
-function basename(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
-}
-
-/**
- * One entry of a zip, inflated as it is read. Each call reads the zip from
- * the start, which is cheap for a local file and frees the tables from
- * having to sit in the zip in `TABLE_ORDER`.
- */
-function zipEntry(
-  zip: File,
-  name: string
-): Promise<ReadableStream<Uint8Array> | null> {
-  return new Promise((resolve, reject) => {
-    let found = false;
-    let controller!: ReadableStreamDefaultController<Uint8Array>;
-    const out = new ReadableStream<Uint8Array>({
-      start: (c) => {
-        controller = c;
-      },
-    });
-    const uz = new Unzip((file) => {
-      if (found || basename(file.name) !== name) {
-        return;
-      }
-      found = true;
-      resolve(out);
-      file.ondata = (err, chunk, final) => {
-        if (err) {
-          controller.error(err);
-          return;
-        }
-        if (chunk.length) {
-          controller.enqueue(chunk);
-        }
-        if (final) {
-          controller.close();
-        }
-      };
-      file.start();
-    });
-    uz.register(UnzipInflate);
-    const read = async (): Promise<void> => {
-      const reader = zip.stream().getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        uz.push(value, false);
-      }
-      uz.push(new Uint8Array(0), true);
-      if (!found) {
-        resolve(null);
-      }
-    };
-    read().catch((err) => {
-      if (found) {
-        controller.error(err);
-      } else {
-        reject(err);
-      }
-    });
-  });
-}
-
-/** Files keyed by base name, so a package nested in a folder still reads. */
-function fileOpener(files: File[]): Opener {
-  if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
-    const zip = files[0];
-    return (path) => zipEntry(zip, basename(path));
-  }
-  const byName = new Map(files.map((f) => [basename(f.name), f]));
-  return async (path) => byName.get(basename(path))?.stream() ?? null;
-}
-
 export function archiveUrl(feed: string, date: string, path = ''): string {
   return `${CONFIG.ARCHIVE_BASE}/tides/${encodeURIComponent(feed)}/${date}/${path}`;
 }
 
-function archiveOpener(feed: string, date: string): Opener {
-  return async (path) => {
-    // Packages are served gzipped with Content-Encoding, so fetch decodes them.
-    const res = await fetch(archiveUrl(feed, date, path));
-    if (res.status === 404 || res.status === 403) {
-      return null;
-    }
-    if (!res.ok) {
-      throw new Error(`${path}: HTTP ${res.status}`);
-    }
-    return res.body;
-  };
+/** Opens a file of a package, or null when it is missing. */
+async function openFile(
+  { feed, date }: Source,
+  path: string
+): Promise<ReadableStream<Uint8Array> | null> {
+  // Packages are served gzipped with Content-Encoding, so fetch decodes them.
+  const res = await fetch(archiveUrl(feed, date, path));
+  if (res.status === 404 || res.status === 403) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`${path}: HTTP ${res.status}`);
+  }
+  return res.body;
 }
 
 export interface StreamedPackage {
@@ -120,31 +42,19 @@ export interface StreamedPackage {
 }
 
 /**
- * Stream one source into `builder` as a package of `role`. Null for an
- * archive day with no package, in which case the builder is not touched.
+ * Stream one archive day into `builder`. Null when the day has no package, in
+ * which case the builder is not touched.
  */
 export async function streamSource(
   source: Source,
-  builder: DatasetBuilder,
-  role: 'predictions' | 'actuals'
+  builder: DatasetBuilder
 ): Promise<StreamedPackage | null> {
-  let open: Opener;
-  let fallbackName: string;
-  if (source.kind === 'files') {
-    open = fileOpener(source.files);
-    fallbackName = source.files[0]?.name ?? 'upload';
-  } else {
-    open = archiveOpener(source.feed, source.date);
-    fallbackName = `${source.feed}-${source.date}`;
-  }
-
-  const dpStream = await open('datapackage.json');
-  if (!dpStream && source.kind === 'archive') {
+  const fallbackName = `${source.feed}-${source.date}`;
+  const dpStream = await openFile(source, 'datapackage.json');
+  if (!dpStream) {
     return null;
   }
-  const dp: DataPackage = dpStream
-    ? JSON.parse(await new Response(dpStream).text())
-    : {};
+  const dp: DataPackage = JSON.parse(await new Response(dpStream).text());
   const paths = new Map<string, string>();
   for (const r of dp.resources ?? []) {
     if (r.name && r.path) {
@@ -152,11 +62,11 @@ export async function streamSource(
     }
   }
 
-  builder.beginPackage(role);
+  builder.beginPackage();
   let found = 0;
   let predictions = 0;
   for (const table of TABLE_ORDER) {
-    const stream = await open(paths.get(table) ?? `${table}.csv`);
+    const stream = await openFile(source, paths.get(table) ?? `${table}.csv`);
     if (!stream) {
       continue;
     }

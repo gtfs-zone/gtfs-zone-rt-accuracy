@@ -23,18 +23,7 @@ export const de: Translation<typeof en> = {
   'load.to': 'Bis',
   'load.days':
     '{n} archivierte Tage im Zeitraum. Das Archiv umfasst {total} Tage, vom {first} bis {last}.',
-  'load.upload': 'Paket hochladen',
-  'load.package': 'TIDES-Paket (Zip oder die Dateien eines Paketordners)',
-  'load.actuals': 'Ist-Zeiten aus einer anderen Quelle (optional)',
-  'load.actualsHint':
-    'Ein TIDES-Paket, dessen stop_visits die obigen ersetzen, zugeordnet nach Betriebstag, geplanter Fahrt und Haltestellennummer. Fügen Sie dessen trips_performed hinzu, wenn trip_id_performed von trip_id_scheduled abweicht.',
-  'load.pickPackage': 'Wählen Sie ein TIDES-Paket zum Hochladen.',
-  'load.packageTitle': 'TIDES-Paket',
-  'load.uploadPackage': 'TIDES-Paket hochladen',
   'load.back': 'Zurück',
-  'load.gtfsPicked': 'Fahrplan: {label}. Das Paket liefert die Prognosen.',
-  'load.gtfsFromMeta':
-    'Das GTFS ist das, welches die datapackage.json des Pakets nennt, falls vorhanden.',
   'load.gtfsRestored':
     'GTFS von {label} aus der gespeicherten Kopie wiederhergestellt',
   'load.storedMissing': 'Dieser gespeicherte Feed ist nicht mehr vorhanden.',
@@ -60,7 +49,6 @@ export const de: Translation<typeof en> = {
   'load.notRecorded': 'Nicht aufgezeichnet',
   'load.dayInfo':
     '{trips} Fahrten, {predictions} Prognosen, {coverage} % aufgezeichnet',
-  'load.actualsFiles': 'TIDES-Paket mit stop_visits',
 
   'slider.play': 'Abspielen',
   'slider.pause': 'Pause',
@@ -113,7 +101,7 @@ export const de: Translation<typeof en> = {
     'Wie nah kommen GTFS-Realtime-Ankunftsprognosen an die Wirklichkeit heran? Laden Sie aufgezeichnete Prognosen und finden Sie es heraus.',
   'help.welcome.load': 'Daten laden',
   'help.welcome.loadText':
-    'Wählen Sie einen Feed und Daten aus rt-archive.gtfs.zone oder laden Sie Ihr eigenes TIDES-Paket hoch.',
+    'Wählen Sie einen Feed und Daten aus rt-archive.gtfs.zone.',
   'help.welcome.score': 'Bewertungen lesen',
   'help.welcome.scoreText':
     'Jeder Erzeuger wird nach Horizont, Linie, Datum und Stunde mit den Ist-Zeiten verglichen.',
@@ -165,7 +153,7 @@ export const de: Translation<typeof en> = {
   'help.about.blurb':
     'accuracy.rt.gtfs.zone bewertet GTFS-Realtime-Prognosen von Haltezeiten anhand der Zeiten, zu denen Fahrzeuge jede Haltestelle tatsächlich erreicht haben.',
   'help.about.blurb2':
-    'Die Daten sind TIDES-Pakete: von gtfs.zone aufgezeichnet und auf rt-archive.gtfs.zone veröffentlicht oder von Ihrem Computer hochgeladen. Alles wird in Ihrem Browser berechnet.',
+    'Die Daten sind TIDES-Pakete, von gtfs.zone aufgezeichnet und auf rt-archive.gtfs.zone veröffentlicht. Alles wird in Ihrem Browser berechnet.',
   'help.about.subject': 'Feedback zu accuracy.rt.gtfs.zone',
   'help.about.sibling':
     'einen GTFS-Realtime-Feed live auf einer Karte verfolgen',
