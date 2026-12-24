@@ -668,6 +668,7 @@ async function openLoad(): Promise<void> {
   for (;;) {
     const result = await showLoadModal(null, {
       realtime: false,
+      appFeedsOnly: true,
       sections: [archiveSection(index, error)],
     });
     if (result?.kind !== 'offer' || !index) {
