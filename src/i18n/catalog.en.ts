@@ -20,20 +20,8 @@ export const en = {
   'load.to': 'To',
   'load.days':
     '{n} archived days in range. The archive holds {total} days, {first} to {last}.',
-  'load.upload': 'Upload a package',
-  'load.package': 'TIDES package (zip, or the files of one package folder)',
-  'load.actuals': 'Actuals from another source (optional)',
-  'load.actualsHint':
-    'A TIDES package whose stop_visits replace the ones above, matched on service date, scheduled trip and stop sequence. Add its trips_performed when trip_id_performed differs from trip_id_scheduled.',
-  'load.pickPackage': 'Pick a TIDES package to upload.',
-  'load.packageTitle': 'TIDES package',
-  'load.uploadPackage': 'Upload a TIDES package',
   'load.back': 'Back',
-  'load.gtfsPicked': 'Schedule: {label}. The package brings the predictions.',
-  'load.gtfsFromMeta':
-    'The GTFS is the one the package’s datapackage.json names, if any.',
   'load.gtfsRestored': 'Restored the GTFS of {label} from the stored copy',
-  'load.storedMissing': 'That stored feed is gone.',
   'load.submit': 'Load',
   'load.cancel': 'Cancel',
   'load.indexFailed': 'Could not read the archive index: {reason}',
@@ -55,7 +43,6 @@ export const en = {
   'load.notRecorded': 'Not recorded',
   'load.dayInfo':
     '{trips} trips, {predictions} predictions, {coverage}% recorded',
-  'load.actualsFiles': 'TIDES package with stop_visits',
 
   'slider.play': 'Play',
   'slider.pause': 'Pause',
@@ -106,8 +93,7 @@ export const en = {
   'help.welcome.lede':
     'How close do GTFS Realtime arrival predictions get to what actually happened? Load recorded predictions and find out.',
   'help.welcome.load': 'Load data',
-  'help.welcome.loadText':
-    'Pick a feed and dates from rt-archive.gtfs.zone, or upload your own TIDES package.',
+  'help.welcome.loadText': 'Pick a feed and dates from rt-archive.gtfs.zone.',
   'help.welcome.score': 'Read the scores',
   'help.welcome.scoreText':
     'Each producer is compared with actual times by horizon, route, date and hour.',
@@ -158,7 +144,7 @@ export const en = {
   'help.about.blurb':
     'accuracy.rt.gtfs.zone scores GTFS Realtime stop time predictions against the times vehicles actually reached each stop.',
   'help.about.blurb2':
-    'Data comes as TIDES packages: recorded by gtfs.zone and published at rt-archive.gtfs.zone, or uploaded from your computer. Everything is computed in your browser.',
+    'Data comes as TIDES packages, recorded by gtfs.zone and published at rt-archive.gtfs.zone. Everything is computed in your browser.',
   'help.about.subject': 'accuracy.rt.gtfs.zone feedback',
   'help.about.sibling': 'watch a GTFS Realtime feed live on a map',
 } as const;

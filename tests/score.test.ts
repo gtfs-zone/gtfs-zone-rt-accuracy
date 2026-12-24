@@ -18,7 +18,7 @@ import {
 } from '../src/metrics/dataset';
 import { ghostsAt } from '../src/metrics/ghosts';
 import { score } from '../src/metrics/score';
-import { STOPS, at, csv, fixturePackage, iso, D } from './fixture';
+import { STOPS, at, fixturePackage, D } from './fixture';
 
 function onlyTrip() {
   const data = buildDataset([fixturePackage()]);
@@ -44,29 +44,6 @@ describe('dataset', () => {
     const data = buildDataset([pkg]);
     expect(data.predictions.ts.length).toBe(0);
     expect(data.unresolvedPredictions).toBe(2);
-  });
-
-  it('takes stop visits from the actuals package when given', () => {
-    const actuals = {
-      trips_performed: csv(
-        `service_date,trip_id_performed,trip_id_scheduled,route_id\n${D},X1,T1,R1`
-      ),
-      stop_visits: csv(
-        [
-          'service_date,trip_id_performed,trip_stop_sequence,scheduled_stop_sequence,stop_id,schedule_arrival_time,schedule_departure_time,actual_arrival_time,actual_departure_time',
-          `${D},X1,1,10,A,${iso('10:00')},${iso('10:00')},,${iso('10:00')}`,
-          `${D},X1,3,30,C,${iso('10:20')},${iso('10:20')},${iso('10:24')},`,
-        ].join('\n')
-      ),
-      vehicle_locations: [],
-      stop_time_predictions: [],
-    };
-    const data = buildDataset([fixturePackage()], actuals);
-    const trip = data.trips.get(`${D}|T1`)!;
-    expect(trip.visits.map((v) => v.seq)).toEqual([10, 30]);
-    const report = score(data, { timeZone: 'UTC' });
-    // From 10:10 on, p predicts 10:24, the uploaded actual.
-    expect(report.byHorizon[0].producers.p.mae).toBe(0);
   });
 });
 

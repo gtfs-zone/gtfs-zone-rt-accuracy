@@ -1,9 +1,5 @@
-/**
- * The step after the shared load modal: a date range for an archive feed,
- * or a TIDES package upload for any other feed, plus optional actuals.
- */
+/** The step after the shared load modal: a date range for an archive feed. */
 
-import type { CacheInput } from 'gtfs-zone-web-common/gtfs/parse-cache';
 import {
   ISO_DATE_CODEC,
   openCalendar,
@@ -14,43 +10,7 @@ import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { CONFIG } from '../config';
 import { t } from '../i18n/messages';
 import { datesInRange, spanDays, type ArchiveIndex } from './archive-index';
-
-/** A schedule picked in the shared modal, loaded through the parse cache. */
-export interface GtfsPick {
-  input: CacheInput;
-  label: string;
-  /** The schedule URL without the proxy. */
-  sourceUrl?: string;
-}
-
-/** What the shared modal closed with. */
-export type FeedPick =
-  | { kind: 'archive'; feed: string }
-  | { kind: 'gtfs'; gtfs: GtfsPick }
-  | { kind: 'package' };
-
-export type LoadChoice =
-  | {
-      kind: 'archive';
-      feed: string;
-      from: string;
-      to: string;
-      actuals: File[] | null;
-    }
-  | {
-      kind: 'upload';
-      files: File[];
-      /** Null takes the GTFS the package's meta names, if any. */
-      gtfs: GtfsPick | null;
-      actuals: File[] | null;
-    };
-
-/** What the dates open with: the last archive selection. */
-export interface LoadDefaults {
-  feed?: string;
-  from?: string;
-  to?: string;
-}
+import type { ArchiveSelection } from './hash-state';
 
 /** Monday. */
 const WEEK_START = 1;
@@ -85,81 +45,38 @@ function dateField(id: string, label: string): string {
     </label>`;
 }
 
-function fileInput(id: string, label: string, accept: string) {
-  return `
-    <label class="form-control">
-      <span class="label-text text-xs">${label}</span>
-      <input id="${id}" type="file" class="file-input file-input-sm w-full" accept="${accept}" multiple />
-    </label>`;
-}
-
-function stepTitle(pick: FeedPick): string {
-  switch (pick.kind) {
-    case 'archive':
-      return escapeHtml(pick.feed);
-    case 'gtfs':
-      return escapeHtml(pick.gtfs.label);
-    case 'package':
-      return t('load.upload');
-  }
-}
-
 /**
- * Opens the step for `pick`; resolves to the choice, 'back' to return to the
- * shared modal, or null when cancelled.
+ * Opens the step for `feed`, on the dates of `last` when that is the same
+ * feed. Resolves to the choice, 'back' to return to the shared modal, or null
+ * when cancelled.
  */
 export async function showLoadStep(
-  pick: FeedPick,
-  index: ArchiveIndex | null,
-  defaults: LoadDefaults
-): Promise<LoadChoice | 'back' | null> {
-  let choice: LoadChoice | 'back' | null = null;
+  feed: string,
+  index: ArchiveIndex,
+  last: ArchiveSelection | null
+): Promise<ArchiveSelection | 'back' | null> {
+  let choice: ArchiveSelection | 'back' | null = null;
   let root: HTMLElement | null = null;
   const $ = <E extends HTMLElement>(id: string) =>
     root!.querySelector<E>(`#${id}`)!;
-  const files = (id: string): File[] => [
-    ...($<HTMLInputElement>(id).files ?? []),
-  ];
-  const feed = pick.kind === 'archive' ? pick.feed : '';
-  const archived = index?.feeds[feed];
-  const all = index ? sortedDates(index, feed) : [];
-
-  const top =
-    pick.kind === 'archive'
-      ? slot(
-          t('load.dates'),
-          `<div class="flex flex-wrap gap-x-4 gap-y-2">
-            ${dateField('load-from', t('load.from'))}
-            ${dateField('load-to', t('load.to'))}
-          </div>
-          <p id="load-days" class="text-xs opacity-70"></p>`
-        )
-      : slot(
-          t('load.packageTitle'),
-          `${fileInput('load-package', t('load.package'), '.zip,.csv,.json')}
-          <p class="text-xs opacity-70">${
-            pick.kind === 'gtfs'
-              ? escapeHtml(t('load.gtfsPicked', { label: pick.gtfs.label }))
-              : t('load.gtfsFromMeta')
-          }</p>`
-        );
+  const archived = index.feeds[feed];
+  const all = sortedDates(index, feed);
 
   const body = `
     <div class="flex flex-col gap-3" id="load-root">
-      ${top}
       ${slot(
-        t('load.actuals'),
-        `${fileInput('load-actuals', t('load.actualsFiles'), '.zip,.csv,.json')}
-        <p class="text-xs opacity-70">${t('load.actualsHint')}</p>`
+        t('load.dates'),
+        `<div class="flex flex-wrap gap-x-4 gap-y-2">
+          ${dateField('load-from', t('load.from'))}
+          ${dateField('load-to', t('load.to'))}
+        </div>
+        <p id="load-days" class="text-xs opacity-70"></p>`
       )}
       <p id="load-error" class="text-sm text-error empty:hidden"></p>
     </div>`;
 
   /** The count of archived days in the chosen range. */
   const syncDays = () => {
-    if (!archived) {
-      return;
-    }
     $('load-days').textContent = t('load.days', {
       n: datesInRange(
         archived,
@@ -174,7 +91,7 @@ export async function showLoadStep(
 
   /** Archive state of a day for the calendar. */
   const dayInfo = (date: string): CalendarDayInfo => {
-    const day = archived?.dates[date];
+    const day = archived.dates[date];
     const from = $<HTMLInputElement>('load-from').value;
     const to = $<HTMLInputElement>('load-to').value;
     if (!day) {
@@ -233,20 +150,17 @@ export async function showLoadStep(
   };
 
   await showModal({
-    title: stepTitle(pick),
+    title: escapeHtml(feed),
     body,
     boxClassName: 'max-w-2xl',
     escapeAction: 2,
     enterAction: 0,
     onMount: () => {
       root = document.getElementById('load-root');
-      if (pick.kind !== 'archive') {
-        return;
-      }
-      const last = all[all.length - 1] ?? '';
-      const keep = defaults.feed === feed && defaults.from && defaults.to;
-      $<HTMLInputElement>('load-from').value = keep ? defaults.from! : last;
-      $<HTMLInputElement>('load-to').value = keep ? defaults.to! : last;
+      const newest = all[all.length - 1] ?? '';
+      const keep = last?.feed === feed ? last : null;
+      $<HTMLInputElement>('load-from').value = keep?.from ?? newest;
+      $<HTMLInputElement>('load-to').value = keep?.to ?? newest;
       syncDays();
       wireDate($<HTMLInputElement>('load-from'), true);
       wireDate($<HTMLInputElement>('load-to'), false);
@@ -257,22 +171,6 @@ export async function showLoadStep(
         className: 'btn-primary',
         onClick: () => {
           const error = $('load-error');
-          const actualsFiles = files('load-actuals');
-          const actuals = actualsFiles.length ? actualsFiles : null;
-          if (pick.kind !== 'archive') {
-            const pkg = files('load-package');
-            if (!pkg.length) {
-              error.textContent = t('load.pickPackage');
-              return true;
-            }
-            choice = {
-              kind: 'upload',
-              files: pkg,
-              gtfs: pick.kind === 'gtfs' ? pick.gtfs : null,
-              actuals,
-            };
-            return false;
-          }
           const from = $<HTMLInputElement>('load-from').value;
           const to = $<HTMLInputElement>('load-to').value;
           const span = spanDays(from, to);
@@ -282,7 +180,7 @@ export async function showLoadStep(
             });
             return true;
           }
-          choice = { kind: 'archive', feed, from, to, actuals };
+          choice = { feed, from, to };
           return false;
         },
       },

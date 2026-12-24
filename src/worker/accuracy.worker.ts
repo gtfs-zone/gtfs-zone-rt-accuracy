@@ -26,26 +26,22 @@ function post(id: number, msg: ResponseBody, transfer: Transferable[] = []) {
 
 async function load(req: Extract<Request, { type: 'load' }>): Promise<void> {
   const id = req.id;
-  const total = req.packages.length + (req.actuals ? 1 : 0);
+  const total = req.packages.length;
   let done = 0;
   dataset = null;
   cache = null;
-  const builder = new DatasetBuilder(req.actuals !== null);
+  const builder = new DatasetBuilder();
   // One package at a time: its rows are folded in and dropped before the
   // next one is read.
   const metas: PackageMeta[] = [];
   let predictions = 0;
   for (const source of req.packages) {
-    const pkg = await streamSource(source, builder, 'predictions');
+    const pkg = await streamSource(source, builder);
     if (pkg) {
       metas.push(pkg.meta);
       predictions += pkg.predictions;
     }
     post(id, { type: 'progress', done: ++done, total });
-  }
-  if (req.actuals) {
-    await streamSource(req.actuals, builder, 'actuals');
-    post(id, { type: 'progress', done: done + 1, total });
   }
   if (metas.length === 0) {
     throw new Error('no packages for the selection');

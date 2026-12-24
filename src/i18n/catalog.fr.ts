@@ -23,20 +23,8 @@ export const fr: Translation<typeof en> = {
   'load.to': 'Au',
   'load.days':
     '{n} jours archivés dans la période. L’archive compte {total} jours, du {first} au {last}.',
-  'load.upload': 'Téléverser un paquet',
-  'load.package': 'Paquet TIDES (zip, ou les fichiers du dossier d’un paquet)',
-  'load.actuals': 'Heures réelles d’une autre source (facultatif)',
-  'load.actualsHint':
-    'Un paquet TIDES dont les stop_visits remplacent ceux ci-dessus, appariés par date de service, course planifiée et numéro d’arrêt. Ajoutez son trips_performed si trip_id_performed diffère de trip_id_scheduled.',
-  'load.pickPackage': 'Choisissez un paquet TIDES à téléverser.',
-  'load.packageTitle': 'Paquet TIDES',
-  'load.uploadPackage': 'Téléverser un paquet TIDES',
   'load.back': 'Retour',
-  'load.gtfsPicked': 'Horaires : {label}. Le paquet apporte les prédictions.',
-  'load.gtfsFromMeta':
-    'Le GTFS est celui que nomme le datapackage.json du paquet, s’il y en a un.',
   'load.gtfsRestored': 'GTFS de {label} restauré depuis la copie enregistrée',
-  'load.storedMissing': 'Ce flux enregistré n’existe plus.',
   'load.submit': 'Charger',
   'load.cancel': 'Annuler',
   'load.indexFailed': 'Impossible de lire l’index de l’archive : {reason}',
@@ -59,7 +47,6 @@ export const fr: Translation<typeof en> = {
   'load.notRecorded': 'Non enregistré',
   'load.dayInfo':
     '{trips} courses, {predictions} prédictions, {coverage} % enregistré',
-  'load.actualsFiles': 'Paquet TIDES avec stop_visits',
 
   'slider.play': 'Lecture',
   'slider.pause': 'Pause',
@@ -111,7 +98,7 @@ export const fr: Translation<typeof en> = {
     'Les prédictions d’arrivée GTFS Realtime sont-elles proches de la réalité ? Chargez des prédictions enregistrées pour le savoir.',
   'help.welcome.load': 'Charger des données',
   'help.welcome.loadText':
-    'Choisissez un flux et des dates sur rt-archive.gtfs.zone, ou téléversez votre propre paquet TIDES.',
+    'Choisissez un flux et des dates sur rt-archive.gtfs.zone.',
   'help.welcome.score': 'Lire les scores',
   'help.welcome.scoreText':
     'Chaque producteur est comparé aux heures réelles par horizon, ligne, date et heure.',
@@ -163,7 +150,7 @@ export const fr: Translation<typeof en> = {
   'help.about.blurb':
     'accuracy.rt.gtfs.zone évalue les prédictions d’horaires GTFS Realtime par rapport aux heures auxquelles les véhicules ont réellement atteint chaque arrêt.',
   'help.about.blurb2':
-    'Les données sont des paquets TIDES : enregistrés par gtfs.zone et publiés sur rt-archive.gtfs.zone, ou téléversés depuis votre ordinateur. Tout est calculé dans votre navigateur.',
+    'Les données sont des paquets TIDES, enregistrés par gtfs.zone et publiés sur rt-archive.gtfs.zone. Tout est calculé dans votre navigateur.',
   'help.about.subject': 'Retour sur accuracy.rt.gtfs.zone',
   'help.about.sibling': 'suivre un flux GTFS Realtime en direct sur une carte',
 };

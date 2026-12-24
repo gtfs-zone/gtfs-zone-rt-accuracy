@@ -14,10 +14,8 @@ import {
   ParseCache,
   type CachedLoad,
 } from 'gtfs-zone-web-common/gtfs/parse-cache';
-import { resolvedScheduledUrl } from 'gtfs-zone-web-common/gtfs/feed-selection';
 import {
   showLoadModal,
-  type LoadModalResult,
   type OfferSection,
 } from 'gtfs-zone-web-common/ui/load-modal';
 import { formatBytes } from 'gtfs-zone-web-common/gtfs/feed-download';
@@ -68,12 +66,7 @@ import {
   type ArchiveSelection,
 } from './modules/hash-state';
 import { HELP_PAGES } from './modules/help-pages';
-import {
-  showLoadStep,
-  sortedDates,
-  type FeedPick,
-  type LoadChoice,
-} from './modules/load-step';
+import { showLoadStep, sortedDates } from './modules/load-step';
 import { isMetric, type Metric } from './modules/metrics-format';
 import { resizeHorizonChart } from './modules/horizon-chart';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
@@ -460,22 +453,13 @@ function gtfsProgressText(p: LoadProgress): string {
   });
 }
 
-/** What the parse cache keeps with a stored GTFS. */
-interface StoredExtra {
-  /** The archive feed it came with, so "Your feeds" reopens its dates. */
-  archive?: string;
-}
-
 const parseCache = new ParseCache('accuracy');
-/** The parse cache entry of the loaded GTFS, or null. */
-let gtfsEntryId: string | null = null;
 
 async function loadGtfs(
-  choice: LoadChoice,
-  metaUrl: string | null,
-  label: string,
+  feed: string,
+  url: string,
   hooks: LoadHooks
-): Promise<CachedLoad | null> {
+): Promise<CachedLoad> {
   // Every trip stays on the main thread for the report; stop_times only as
   // stop lists, for route geometry where the feed has no shapes.
   const options = {
@@ -483,34 +467,10 @@ async function loadGtfs(
     stopTimes: 'patterns',
     skipTables: SKIP_TABLES,
   } as const;
-  if (choice.kind === 'upload' && choice.gtfs) {
-    const { input, sourceUrl } = choice.gtfs;
-    return parseCache.load(
-      input,
-      { label: choice.gtfs.label, sourceUrl },
-      options,
-      hooks
-    );
-  }
-  if (!metaUrl) {
-    return null;
-  }
-  const extra: StoredExtra =
-    choice.kind === 'archive' ? { archive: choice.feed } : {};
-  return parseCache.load(
-    { url: metaUrl },
-    { label: choice.kind === 'archive' ? choice.feed : label, extra },
-    options,
-    hooks
-  );
+  return parseCache.load({ url }, { label: feed }, options, hooks);
 }
 
-function describe(choice: LoadChoice): string {
-  if (choice.kind === 'upload') {
-    return choice.files.length === 1
-      ? choice.files[0].name
-      : `${choice.files.length} files`;
-  }
+function describe(choice: ArchiveSelection): string {
   return choice.from === choice.to
     ? `${choice.feed} ${choice.from}`
     : `${choice.feed} ${choice.from} to ${choice.to}`;
@@ -521,7 +481,7 @@ let generation = 0;
 let gtfsAbort = new AbortController();
 
 async function load(
-  choice: LoadChoice,
+  choice: ArchiveSelection,
   index: ArchiveIndex | null,
   focus: MapFocus = { type: 'home' }
 ) {
@@ -542,7 +502,6 @@ async function load(
   // The old schedule's worker goes before the new one is built.
   gtfsFeed?.release();
   gtfsFeed = null;
-  gtfsEntryId = null;
   mapCtrl.clearScheduledFeed();
   filter = focus;
   ghosts = [];
@@ -566,35 +525,18 @@ async function load(
   render({});
   bottomSheet.close();
 
-  let packages: Source[];
-  if (choice.kind === 'archive') {
-    const feed = index?.feeds[choice.feed];
-    const dates = feed ? datesInRange(feed, choice.from, choice.to) : [];
-    packages = dates.map((date) => ({
-      kind: 'archive',
-      feed: choice.feed,
-      date,
-    }));
-    selection = { feed: choice.feed, from: choice.from, to: choice.to };
-  } else {
-    packages = [{ kind: 'files', files: choice.files }];
-    selection = null;
-  }
+  const feed = index?.feeds[choice.feed];
+  const dates = feed ? datesInRange(feed, choice.from, choice.to) : [];
+  const packages: Source[] = dates.map((date) => ({ feed: choice.feed, date }));
+  selection = choice;
   writeHash(selection, focus);
-  const actuals: Source | null = choice.actuals
-    ? { kind: 'files', files: choice.actuals }
-    : null;
 
   try {
-    const loaded = await call(
-      w,
-      { type: 'load', packages, actuals },
-      (done, total) => {
-        if (gen === generation) {
-          render({ status: t('load.progress', { done, total }) });
-        }
+    const loaded = await call(w, { type: 'load', packages }, (done, total) => {
+      if (gen === generation) {
+        render({ status: t('load.progress', { done, total }) });
       }
-    );
+    });
     if (gen !== generation || loaded.type !== 'loaded') {
       return;
     }
@@ -603,19 +545,17 @@ async function load(
 
     let cached: CachedLoad | null = null;
     try {
-      cached = await loadGtfs(
-        choice,
-        loaded.metas[loaded.metas.length - 1]?.gtfs ?? null,
-        label,
-        {
+      const url = loaded.metas[loaded.metas.length - 1]?.gtfs;
+      if (url) {
+        cached = await loadGtfs(choice.feed, url, {
           signal: gtfsAbort.signal,
           onProgress: (p) => {
             if (gen === generation) {
               render({ status: gtfsProgressText(p) });
             }
           },
-        }
-      );
+        });
+      }
     } catch (err) {
       // A superseded load's GTFS is aborted on purpose.
       if (gen === generation) {
@@ -631,7 +571,6 @@ async function load(
       gtfs?.release();
       return;
     }
-    gtfsEntryId = cached?.entry?.id ?? null;
     if (cached?.restored) {
       notify.info(t('load.gtfsRestored', { label: cached.entry?.label ?? '' }));
     }
@@ -724,85 +663,20 @@ function archiveSection(
   };
 }
 
-/** The shared modal's result as a pick for the next step, or null. */
-function feedPick(
-  result: LoadModalResult,
-  index: ArchiveIndex | null
-): FeedPick | null {
-  switch (result?.kind) {
-    case 'offer':
-      return { kind: 'archive', feed: result.id };
-    case 'stored': {
-      const entry = parseCache.get(result.id);
-      if (!entry) {
-        notify.error(t('load.storedMissing'));
-        return null;
-      }
-      const archive = (entry.extra as StoredExtra | undefined)?.archive;
-      if (archive && index?.feeds[archive]) {
-        return { kind: 'archive', feed: archive };
-      }
-      return {
-        kind: 'gtfs',
-        gtfs: {
-          input: { stored: entry.id },
-          label: entry.label,
-          sourceUrl: entry.sourceUrl,
-        },
-      };
-    }
-    case 'update':
-    case 'selection': {
-      const scheduled = result.selection.scheduled;
-      if (!scheduled) {
-        return null;
-      }
-      return {
-        kind: 'gtfs',
-        gtfs:
-          scheduled.kind === 'file'
-            ? { input: { file: scheduled.file }, label: scheduled.label }
-            : {
-                input: { url: resolvedScheduledUrl(scheduled) },
-                label: scheduled.label,
-                sourceUrl: scheduled.url,
-              },
-      };
-    }
-    default:
-      return null;
-  }
-}
-
 async function openLoad(): Promise<void> {
   const [index, error] = await archiveIndex();
   for (;;) {
-    let packageOnly = false;
     const result = await showLoadModal(null, {
       realtime: false,
+      appFeedsOnly: true,
       sections: [archiveSection(index, error)],
-      library: {
-        feeds: parseCache.offers(gtfsEntryId),
-        onDelete: (id) => parseCache.delete(id),
-      },
-      extraActions: [
-        {
-          label: t('load.uploadPackage'),
-          className: 'btn-ghost',
-          onClick: () => {
-            packageOnly = true;
-          },
-        },
-      ],
     });
-    const pick: FeedPick | null = packageOnly
-      ? { kind: 'package' }
-      : feedPick(result, index);
-    if (!pick) {
+    if (result?.kind !== 'offer' || !index) {
       return;
     }
-    console.log(`[load] picked ${pick.kind}`);
-    const choice = await showLoadStep(pick, index, readHash() ?? {});
+    const feed = result.id;
+    console.log(`[load] picked ${feed}`);
+    const choice = await showLoadStep(feed, index, readHash());
     if (choice === 'back') {
       continue;
     }
@@ -825,7 +699,7 @@ async function boot(): Promise<void> {
     const [index, error] = await archiveIndex();
     if (index) {
       const { focus, ...range } = linked;
-      await load({ kind: 'archive', ...range, actuals: null }, index, focus);
+      await load(range, index, focus);
       return;
     }
     notify.error(error ?? '');

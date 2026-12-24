@@ -39,6 +39,7 @@
     "autoprefixer": "^10.6.1",
     "eslint": "^10.11.0",
     "eslint-config-prettier": "^10.1.8",
+    "fflate": "^0.8.3",
     "knip": "^6.39.0",
     "pmtiles": "^4.5.0",
     "prettier": "^3.9.9",
@@ -51,10 +52,9 @@
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.3",
     "daisyui": "^5.7.46",
-    "fflate": "^0.8.3",
     "gtfs-realtime-bindings": "^2.2.0",
     "gtfs-zone-vocab": "github:gtfs-zone/gtfs-zone-vocab#v0.2.0",
-    "gtfs-zone-web-common": "github:gtfs-zone/gtfs-zone-web-common#v12.0.0",
+    "gtfs-zone-web-common": "github:gtfs-zone/gtfs-zone-web-common#v14.1.0",
     "maplibre-gl": "^6.11.2",
     "papaparse": "^5.7.0",
     "uplot": "^1.6.32"

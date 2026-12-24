@@ -1,10 +1,10 @@
 # AGENTS.md
 
 Static frontend at accuracy.rt.gtfs.zone that scores GTFS Realtime
-predictions. It loads TIDES data packages (uploaded, or listed from
-`rt-archive.gtfs.zone`, published by gtfs-zone-rt-archive) and compares each
-producer's `stop_time_predictions` and an in-browser baseline against the
-actual times in `stop_visits`. Built on gtfs-zone-web-common, laid out like
+predictions. It loads TIDES data packages from `rt-archive.gtfs.zone`
+(published by gtfs-zone-rt-archive) and compares each producer's
+`stop_time_predictions` and an in-browser baseline against the actual times in
+`stop_visits`. Built on gtfs-zone-web-common, laid out like
 gtfs-zone-rt-viewer.
 
 The `stop_time_predictions` table is defined on the `gtfs-zone/predictions`
@@ -31,8 +31,8 @@ gtfs-zone-infra's `tofu/apps.tf`.
   `baselines.ts` holds the `schedule`, `last-stop` and `gps` baselines;
   `score.ts` samples each stop visit once a minute and aggregates by horizon,
   route, service date and local hour (quantiles from 10 s histograms).
-- `src/worker/`: fetches, unzips and parses packages and runs the scorer off
-  the main thread. `protocol.ts` is the message contract.
+- `src/worker/`: fetches and parses packages and runs the scorer off the main
+  thread. `protocol.ts` is the message contract.
 - `src/index.ts`: the shell (map + panel, from gtfs-zone-web-common), the load
   dialog, the GTFS snapshot for the map and the gps baseline, and the panel
   timeline (`modules/timeline.ts`, data from `metrics/timeline.ts`) that
@@ -44,9 +44,9 @@ gtfs-zone-infra's `tofu/apps.tf`.
   Co-Authored-By trailers. Setup is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Verification**: stop at `pnpm typecheck` / `pnpm build` and hand off; the
   user checks in the browser.
-- **Screenshots**: `e2e/screenshots.spec.ts` loads web-common's MBTA demo feed
-  and a TIDES package built from it (`e2e/tides-fixture.ts`). `screenshots.yml`
-  runs it on `v*` tags (Argos, plus data.gtfs.zone/screenshots/accuracy-rt/)
+- **Screenshots**: `e2e/screenshots.spec.ts` serves web-common's MBTA demo feed
+  and a TIDES package built from it (`e2e/tides-fixture.ts`) as the archive.
+  `screenshots.yml` runs it on `v*` tags (Argos, plus data.gtfs.zone/screenshots/accuracy-rt/)
   and on manual runs (Argos only).
 - **UI**: conventions live in gtfs-zone-web-common's `AGENTS.md`.
 - **Plans**: the central plan is `CURRENT_PLAN.md` in gtfs-zone-rt-archive.

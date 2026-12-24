@@ -1,8 +1,6 @@
 /**
  * Joins TIDES tables into the shapes the scorer reads. Every join uses the
- * GTFS key service_date + trip_id_scheduled + scheduled_stop_sequence, so
- * predictions from one package can be scored against stop visits from
- * another.
+ * GTFS key service_date + trip_id_scheduled + scheduled_stop_sequence.
  *
  * Trips and their visits are objects (one per scheduled stop). Predictions
  * and vehicle fixes, which outnumber them 10 to 1, are typed-array tables
@@ -204,10 +202,6 @@ function visitIndex(visits: Visit[], seq: number): number {
  * Builds a dataset one package at a time, so a package's rows can be dropped
  * as soon as they are folded in. Each package is fed table by table in
  * `TABLE_ORDER`, between `beginPackage` and `endPackage`.
- *
- * Predictions and vehicle locations come from `predictions` packages; stop
- * visits come from the `actuals` package when there is one, else from the
- * `predictions` packages.
  */
 export class DatasetBuilder {
   private trips = new Map<string, Trip>();
@@ -237,12 +231,11 @@ export class DatasetBuilder {
   private fixKey = new Grow(Int32Array);
 
   // State of the package being fed.
-  private role: 'predictions' | 'actuals' = 'predictions';
   private performed = new Map<string, PerformedTrip>();
   private pkgTrips = new Map<string, Trip>();
   private seen = new Set<string>();
 
-  constructor(private readonly hasActuals: boolean) {
+  constructor() {
     this.strings.id('');
   }
 
@@ -251,8 +244,7 @@ export class DatasetBuilder {
     return this.strings.strs[this.strings.id(s)];
   }
 
-  beginPackage(role: 'predictions' | 'actuals'): void {
-    this.role = role;
+  beginPackage(): void {
     this.performed = new Map();
     this.pkgTrips = new Map();
     this.seen = new Set();
@@ -265,13 +257,9 @@ export class DatasetBuilder {
       case 'stop_visits':
         return this.stopVisits(rows);
       case 'stop_time_predictions':
-        return this.role === 'predictions'
-          ? this.stopTimePredictions(rows)
-          : undefined;
+        return this.stopTimePredictions(rows);
       case 'vehicle_locations':
-        return this.role === 'predictions'
-          ? this.vehicleLocations(rows)
-          : undefined;
+        return this.vehicleLocations(rows);
     }
   }
 
@@ -299,9 +287,6 @@ export class DatasetBuilder {
   }
 
   private stopVisits(rows: Row[]): void {
-    if (this.role === 'predictions' && this.hasActuals) {
-      return;
-    }
     for (const r of rows) {
       this.visit(r);
     }
@@ -544,23 +529,14 @@ export class DatasetBuilder {
 }
 
 /** Join whole packages into one dataset; see `DatasetBuilder`. */
-export function buildDataset(
-  packages: PackageTables[],
-  actuals?: PackageTables
-): Dataset {
-  const builder = new DatasetBuilder(actuals !== undefined);
-  const feed = (tables: PackageTables, role: 'predictions' | 'actuals') => {
-    builder.beginPackage(role);
+export function buildDataset(packages: PackageTables[]): Dataset {
+  const builder = new DatasetBuilder();
+  for (const tables of packages) {
+    builder.beginPackage();
     for (const table of TABLE_ORDER) {
       builder.rows(table, tables[table]);
     }
     builder.endPackage();
-  };
-  for (const tables of packages) {
-    feed(tables, 'predictions');
-  }
-  if (actuals) {
-    feed(actuals, 'actuals');
   }
   return builder.finish();
 }

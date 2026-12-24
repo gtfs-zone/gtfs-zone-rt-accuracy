@@ -5,11 +5,11 @@ import type { Report, ScoreFilter } from '../metrics/score';
 import type { TimelineDay } from '../metrics/timeline';
 import type { FrameVehicle } from '../metrics/vehicles';
 
-/** One TIDES package: a day from the archive, or uploaded files. */
-export type Source =
-  | { kind: 'archive'; feed: string; date: string }
-  /** A zip, or the files of one package folder. */
-  | { kind: 'files'; files: File[] };
+/** One TIDES package: a feed's day in the archive. */
+export interface Source {
+  feed: string;
+  date: string;
+}
 
 export interface CoverageInterval {
   start: string;
@@ -26,7 +26,7 @@ export interface PackageMeta {
 }
 
 export type RequestBody =
-  | { type: 'load'; packages: Source[]; actuals: Source | null }
+  | { type: 'load'; packages: Source[] }
   | {
       type: 'score';
       /**
