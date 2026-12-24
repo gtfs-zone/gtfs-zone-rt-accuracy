@@ -22,7 +22,6 @@ export const en = {
     '{n} archived days in range. The archive holds {total} days, {first} to {last}.',
   'load.back': 'Back',
   'load.gtfsRestored': 'Restored the GTFS of {label} from the stored copy',
-  'load.storedMissing': 'That stored feed is gone.',
   'load.submit': 'Load',
   'load.cancel': 'Cancel',
   'load.indexFailed': 'Could not read the archive index: {reason}',

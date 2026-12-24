@@ -26,7 +26,6 @@ export const de: Translation<typeof en> = {
   'load.back': 'Zurück',
   'load.gtfsRestored':
     'GTFS von {label} aus der gespeicherten Kopie wiederhergestellt',
-  'load.storedMissing': 'Dieser gespeicherte Feed ist nicht mehr vorhanden.',
   'load.submit': 'Laden',
   'load.cancel': 'Abbrechen',
   'load.indexFailed': 'Der Archivindex konnte nicht gelesen werden: {reason}',

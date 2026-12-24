@@ -16,9 +16,7 @@ import {
 } from 'gtfs-zone-web-common/gtfs/parse-cache';
 import {
   showLoadModal,
-  type LoadModalResult,
   type OfferSection,
-  type StoredFeedOffer,
 } from 'gtfs-zone-web-common/ui/load-modal';
 import { formatBytes } from 'gtfs-zone-web-common/gtfs/feed-download';
 import type { LoadProgress } from 'gtfs-zone-web-common/gtfs/store/store-client';
@@ -455,18 +453,10 @@ function gtfsProgressText(p: LoadProgress): string {
   });
 }
 
-/** What the parse cache keeps with a stored GTFS. */
-interface StoredExtra {
-  /** The archive feed it came with, so "Your feeds" reopens its dates. */
-  archive?: string;
-}
-
 const parseCache = new ParseCache('accuracy');
-/** The parse cache entry of the loaded GTFS, or null. */
-let gtfsEntryId: string | null = null;
 
 async function loadGtfs(
-  archive: string,
+  feed: string,
   url: string,
   hooks: LoadHooks
 ): Promise<CachedLoad> {
@@ -477,8 +467,7 @@ async function loadGtfs(
     stopTimes: 'patterns',
     skipTables: SKIP_TABLES,
   } as const;
-  const extra: StoredExtra = { archive };
-  return parseCache.load({ url }, { label: archive, extra }, options, hooks);
+  return parseCache.load({ url }, { label: feed }, options, hooks);
 }
 
 function describe(choice: ArchiveSelection): string {
@@ -513,7 +502,6 @@ async function load(
   // The old schedule's worker goes before the new one is built.
   gtfsFeed?.release();
   gtfsFeed = null;
-  gtfsEntryId = null;
   mapCtrl.clearScheduledFeed();
   filter = focus;
   ghosts = [];
@@ -583,7 +571,6 @@ async function load(
       gtfs?.release();
       return;
     }
-    gtfsEntryId = cached?.entry?.id ?? null;
     if (cached?.restored) {
       notify.info(t('load.gtfsRestored', { label: cached.entry?.label ?? '' }));
     }
@@ -676,50 +663,17 @@ function archiveSection(
   };
 }
 
-/** The stored GTFS copies whose feed is still in the archive. */
-function storedOffers(index: ArchiveIndex | null): StoredFeedOffer[] {
-  return parseCache.offers(gtfsEntryId).filter((offer) => {
-    const feed = storedArchive(offer.id);
-    return feed !== undefined && index?.feeds[feed] !== undefined;
-  });
-}
-
-function storedArchive(id: string): string | undefined {
-  return (parseCache.get(id)?.extra as StoredExtra | undefined)?.archive;
-}
-
-/** The archive feed the shared modal closed with, or null. */
-function pickedFeed(result: LoadModalResult): string | null {
-  switch (result?.kind) {
-    case 'offer':
-      return result.id;
-    case 'stored': {
-      const feed = storedArchive(result.id);
-      if (!feed) {
-        notify.error(t('load.storedMissing'));
-      }
-      return feed ?? null;
-    }
-    default:
-      return null;
-  }
-}
-
 async function openLoad(): Promise<void> {
   const [index, error] = await archiveIndex();
   for (;;) {
     const result = await showLoadModal(null, {
       realtime: false,
       sections: [archiveSection(index, error)],
-      library: {
-        feeds: storedOffers(index),
-        onDelete: (id) => parseCache.delete(id),
-      },
     });
-    const feed = pickedFeed(result);
-    if (!feed || !index) {
+    if (result?.kind !== 'offer' || !index) {
       return;
     }
+    const feed = result.id;
     console.log(`[load] picked ${feed}`);
     const choice = await showLoadStep(feed, index, readHash());
     if (choice === 'back') {

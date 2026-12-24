@@ -25,7 +25,6 @@ export const fr: Translation<typeof en> = {
     '{n} jours archivés dans la période. L’archive compte {total} jours, du {first} au {last}.',
   'load.back': 'Retour',
   'load.gtfsRestored': 'GTFS de {label} restauré depuis la copie enregistrée',
-  'load.storedMissing': 'Ce flux enregistré n’existe plus.',
   'load.submit': 'Charger',
   'load.cancel': 'Annuler',
   'load.indexFailed': 'Impossible de lire l’index de l’archive : {reason}',
