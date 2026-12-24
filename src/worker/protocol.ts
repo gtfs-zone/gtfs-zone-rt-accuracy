@@ -28,12 +28,20 @@ export interface PackageMeta {
 export type RequestBody =
   | { type: 'load'; packages: Source[] }
   | {
+      /** Read a method variant's predictions into the loaded dataset. */
+      type: 'add';
+      producer: string;
+      variant: string;
+      packages: Source[];
+    }
+  /** Forget producers read with `add`. */
+  | { type: 'drop'; producers: string[] }
+  /** [stop_id, lat, lon] of the GTFS; without them there are no ghosts. */
+  | { type: 'stops'; stops: [string, number, number][] }
+  | {
       type: 'score';
-      /**
-       * [stop_id, lat, lon]; null skips the gps baseline, absent reuses the
-       * stops of the last score.
-       */
-      stops?: [string, number, number][] | null;
+      /** The producers to compare. */
+      producers: string[];
       timeZone: string;
       filter?: ScoreFilter;
     }
@@ -56,8 +64,10 @@ export type ResponseBody =
   | {
       type: 'loaded';
       metas: PackageMeta[];
-      predictions: number;
+      /** The producers recorded in the packages. */
+      recorded: string[];
     }
+  | { type: 'done' }
   | { type: 'report'; report: Report }
   | { type: 'frame'; vehicles: FrameVehicle[]; ghosts: Ghost[] }
   | {

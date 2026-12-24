@@ -45,6 +45,7 @@ import {
   renderDockIcons,
   renderNavbarActions,
 } from 'gtfs-zone-web-common/ui/navbar-actions';
+import { archiveUrl } from './archive-base';
 import { CONFIG } from './config';
 import { t } from './i18n/messages';
 import {
@@ -65,12 +66,26 @@ import {
   writeHash,
   type ArchiveSelection,
 } from './modules/hash-state';
-import { HELP_PAGES } from './modules/help-pages';
+import { helpPages } from './modules/help-pages';
 import { showLoadStep, sortedDates } from './modules/load-step';
+import { confirmRows } from './modules/size-warning';
 import { isMetric, type Metric } from './modules/metrics-format';
 import { resizeHorizonChart } from './modules/horizon-chart';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
-import { isBaseline, producerColor } from './modules/producer-colors';
+import { fetchManifest, type ManifestResult } from './modules/methods-manifest';
+import { manifestNote } from './modules/methods-page';
+import {
+  ProducerSlots,
+  slotStyle,
+  type ProducerMark,
+} from './modules/producer-colors';
+import {
+  hasOldBuilds,
+  recordedOption,
+  variantOptions,
+  type ProducerOption,
+} from './modules/producer-options';
+import { buildsText, ProducerPicker } from './modules/producer-picker';
 import { ReportView, type ReportViewState } from './modules/report-view';
 import { buildSearchGroups } from './modules/search-entries';
 import { Timeline } from './modules/timeline';
@@ -120,7 +135,14 @@ const bottomSheet = new BottomSheetController(
 );
 bottomSheet.onSnapChange((covered) => mapCtrl.setBottomPadding(covered));
 
-setHelpPages(HELP_PAGES, HELP_GROUP_ORDER);
+let manifest: ManifestResult | null = null;
+void fetchManifest().then((result) => {
+  manifest = result;
+});
+setHelpPages(
+  helpPages(() => manifest),
+  HELP_GROUP_ORDER
+);
 setHelpRuntimeData({ version: __APP_VERSION__, shortcuts: [] });
 document.getElementById('app-version')!.textContent = __APP_VERSION__;
 document
@@ -132,6 +154,7 @@ document
 const panel = document.getElementById('panel-content')!;
 panel.innerHTML = `<div class="flex flex-col gap-4">
   <div id="report-head"></div>
+  <div id="producers"></div>
   <div id="timeline"></div>
   <div id="report-body"></div>
 </div>`;
@@ -139,7 +162,7 @@ const reportBody = document.getElementById('report-body')!;
 const reportView = new ReportView(
   document.getElementById('report-head')!,
   reportBody,
-  (focus) => hashFor(selection, focus) || '#'
+  (focus) => hashFor(selection, focus, hashProducers()) || '#'
 );
 
 function storedMetric(): Metric {
@@ -158,7 +181,7 @@ function render(patch: Partial<ReportViewState>): void {
   if (!view) {
     return;
   }
-  view = { ...view, ...patch };
+  view = { ...view, ...patch, marks: marks(), mixed: mixedVersions() };
   reportView.render(view);
 }
 
@@ -178,7 +201,7 @@ themeController.onThemeChange(() => {
   mapCtrl.refreshAccentColor();
   // Series colors have their own light and dark steps.
   render({});
-  timeline.redraw();
+  renderProducers();
   drawGhosts();
 });
 new ResizeObserver(() => {
@@ -190,6 +213,7 @@ new ResizeObserver(() => {
 
 function renderEmpty(): void {
   document.getElementById('report-head')!.innerHTML = '';
+  picker.render(null);
   timeline.setData(null);
   reportBody.innerHTML = `
     <section class="space-y-3 text-sm">
@@ -312,26 +336,39 @@ function select(focus: MapFocus): void {
 
 async function applyFilter(focus: MapFocus): Promise<void> {
   filter = focus;
-  writeHash(selection, focus);
+  writeHash(selection, focus, hashProducers());
   requestFrame();
+  render({ filter });
+  // The end of a sync scores for the filter of that moment.
+  if (!syncing) {
+    await rescore();
+  }
+}
+
+/** Score the ticked producers for the current filter. */
+async function rescore(): Promise<void> {
   const seq = ++scoreSeq;
-  const narrowed = scoreFilter(focus);
-  if (!fullReport || !worker) {
-    render({ filter });
+  const w = ready;
+  if (!w) {
     return;
   }
-  if (!narrowed) {
-    render({ filter, report: fullReport, status: null });
+  const narrowed = scoreFilter(filter);
+  if (!narrowed && fullReport) {
+    render({ report: fullReport, status: null });
     return;
   }
-  render({ filter, status: t('load.scoring') });
+  render({ status: t('load.scoring') });
   try {
-    const scored = await call(worker, {
+    const scored = await call(w, {
       type: 'score',
+      producers: ticked,
       timeZone: view?.timeZone ?? 'UTC',
       filter: narrowed,
     });
     if (seq === scoreSeq && scored.type === 'report') {
+      if (!narrowed) {
+        fullReport = scored.report;
+      }
       render({ report: scored.report, status: null });
     }
   } catch (err) {
@@ -342,6 +379,199 @@ async function applyFilter(focus: MapFocus): Promise<void> {
   }
 }
 
+// ─── Compared producers ───────────────────────────────────────────────────────
+
+const picker = new ProducerPicker(document.getElementById('producers')!);
+const slots = new ProducerSlots();
+/** What the loaded range can be scored for, in display order. */
+let options: ProducerOption[] = [];
+/** The producers compared, in display order. */
+let ticked: string[] = [];
+/** The method variants the worker holds. */
+let added = new Set<string>();
+/** Prediction rows of the packages themselves, which are always loaded. */
+let recordedRows = 0;
+/** The most rows the reader agreed to load at once. */
+let agreedRows = 0;
+let rangeDays = 0;
+/** Set while a load or a tick still has files to read before scoring. */
+let syncing = false;
+
+/** Producers to compare in a load, next to all the recorded ones or not. */
+interface Wanted {
+  producers: string[];
+  allRecorded: boolean;
+}
+/** What a running load was asked for, until its producers are known. */
+let wanted: Wanted | null = null;
+
+/** The producers for the URL, or null when they are all the recorded ones. */
+function hashProducers(): string[] | null {
+  if (wanted) {
+    return wanted.allRecorded ? null : wanted.producers;
+  }
+  const recorded = options.filter((o) => o.variant === null);
+  const standard =
+    ticked.length === recorded.length &&
+    recorded.every((o) => ticked.includes(o.producer));
+  // In slot order, so a link gives everyone the same colors.
+  return standard
+    ? null
+    : [...ticked].sort((a, b) => slots.get(a) - slots.get(b));
+}
+
+function tickedOptions(): ProducerOption[] {
+  return options.filter((o) => ticked.includes(o.producer));
+}
+
+function marks(): ProducerMark[] {
+  return tickedOptions().map(({ producer, label }) => ({
+    producer,
+    label,
+    ...slotStyle(slots.get(producer)),
+  }));
+}
+
+function mixedVersions(): ReportViewState['mixed'] {
+  return tickedOptions()
+    .filter(hasOldBuilds)
+    .map((o) => ({ label: o.label, builds: buildsText(o) }));
+}
+
+/** Draws the picker and the ghost toggles. */
+function renderProducers(): void {
+  const shown = marks();
+  timeline.setProducers(shown);
+  if (!options.length) {
+    picker.render(null);
+    return;
+  }
+  picker.render({
+    options,
+    ticked: new Map(shown.map((m) => [m.producer, m])),
+    days: rangeDays,
+    note: manifest && manifestNote(manifest),
+  });
+}
+
+/** Set the compared producers; `order` decides who gets the first free slot. */
+function setTicked(order: string[]): void {
+  slots.assign(order);
+  ticked = options.map((o) => o.producer).filter((p) => order.includes(p));
+  writeHash(selection, filter, hashProducers());
+  renderProducers();
+  render({});
+}
+
+function rowsOf(list: ProducerOption[]): number {
+  return list.reduce((sum, o) => sum + o.rows, 0);
+}
+
+/** Whether `rows` may be loaded, asking the reader when they are many. */
+async function mayLoad(rows: number): Promise<boolean> {
+  if (rows > agreedRows && !(await confirmRows(rows))) {
+    return false;
+  }
+  agreedRows = Math.max(agreedRows, rows);
+  return true;
+}
+
+picker.onToggle = (producer) => void toggleProducer(producer);
+
+async function toggleProducer(producer: string): Promise<void> {
+  const gen = generation;
+  const adding = !ticked.includes(producer);
+  if (adding) {
+    const next = options.filter(
+      (o) => o.producer === producer || ticked.includes(o.producer)
+    );
+    if (!(await mayLoad(recordedRows + rowsOf(next)))) {
+      return;
+    }
+  }
+  if (gen !== generation) {
+    return;
+  }
+  setTicked(
+    adding ? [...ticked, producer] : ticked.filter((p) => p !== producer)
+  );
+  // While a load runs, the sync at its end takes the change along.
+  if (!syncing) {
+    await syncProducers();
+  }
+}
+
+/**
+ * Makes the worker hold the ticked method variants and no others, then scores.
+ * Ticks made meanwhile are taken along.
+ */
+async function syncProducers(): Promise<void> {
+  const w = ready;
+  if (!w || !selection) {
+    return;
+  }
+  const feed = selection.feed;
+  syncing = true;
+  scoreSeq++;
+  for (;;) {
+    const unticked = [...added].filter((p) => !ticked.includes(p));
+    if (unticked.length) {
+      unticked.forEach((p) => added.delete(p));
+      await call(w, { type: 'drop', producers: unticked });
+      if (w !== worker) {
+        return;
+      }
+      continue;
+    }
+    const next = tickedOptions().find(
+      (o) => o.variant !== null && !added.has(o.producer)
+    );
+    if (!next) {
+      break;
+    }
+    const progress = (done: number, total: number) =>
+      render({
+        status: t('load.producer', { producer: next.label, done, total }),
+      });
+    progress(0, next.dates.length);
+    try {
+      await call(
+        w,
+        {
+          type: 'add',
+          producer: next.producer,
+          variant: next.variant!,
+          packages: next.dates.map((date) => ({ feed, date })),
+        },
+        (done, total) => {
+          if (w === worker) {
+            progress(done, total);
+          }
+        }
+      );
+      added.add(next.producer);
+    } catch (err) {
+      if (w !== worker) {
+        return;
+      }
+      notify.error(
+        t('load.producerFailed', {
+          producer: next.label,
+          reason: String((err as Error).message ?? err),
+        })
+      );
+      setTicked(ticked.filter((p) => p !== next.producer));
+    }
+    if (w !== worker) {
+      return;
+    }
+  }
+  syncing = false;
+  fullReport = null;
+  requestFrame();
+  await rescore();
+}
+
 let ghosts: Ghost[] = [];
 /** The vehicles of the last drawn frame, for the map search. */
 let frameVehicles: AccuracyVehicle[] = [];
@@ -350,13 +580,12 @@ let ghostBusy = false;
 let ghostAgain = false;
 
 function drawGhosts(): void {
-  const recorded = (fullReport?.producers ?? []).filter((p) => !isBaseline(p));
+  const styles = new Map(marks().map((m) => [m.producer, m]));
   mapCtrl.showGhosts(
-    ghosts.map((g) => ({
-      ...g,
-      color: producerColor(g.producer, recorded),
-      dashed: isBaseline(g.producer),
-    }))
+    ghosts.flatMap((g) => {
+      const style = styles.get(g.producer);
+      return style ? [{ ...g, color: style.color, dash: style.dash }] : [];
+    })
   );
 }
 
@@ -383,7 +612,7 @@ function requestFrame(): void {
   call(w, {
     type: 'frame',
     time: timeline.current,
-    producers: fullReport ? timeline.enabledGhosts() : [],
+    producers: timeline.enabledGhosts(),
     maxAge: CONFIG.FIX_MAX_AGE_S,
     filter: scoreFilter(filter),
   })
@@ -480,12 +709,37 @@ let generation = 0;
 /** Aborts the GTFS load of a superseded `load`. */
 let gtfsAbort = new AbortController();
 
+/** Loads `choice`; false when the reader declined its size. */
 async function load(
   choice: ArchiveSelection,
   index: ArchiveIndex | null,
+  want: Wanted,
   focus: MapFocus = { type: 'home' }
-) {
+): Promise<boolean> {
+  const feed = index?.feeds[choice.feed];
+  const dates = feed ? datesInRange(feed, choice.from, choice.to) : [];
+  manifest = await fetchManifest();
+  const variants = variantOptions(
+    feed?.dates ?? {},
+    dates,
+    manifest.state === 'ok' ? manifest.manifest : null
+  );
+  const rows = dates.reduce((n, d) => n + feed!.dates[d].predictions, 0);
+  const total =
+    rows + rowsOf(variants.filter((o) => want.producers.includes(o.producer)));
+  if (!(await confirmRows(total))) {
+    return false;
+  }
+
   const gen = ++generation;
+  agreedRows = total;
+  recordedRows = rows;
+  rangeDays = dates.length;
+  wanted = want;
+  options = [];
+  ticked = [];
+  added = new Set();
+  syncing = true;
   gtfsAbort.abort();
   gtfsAbort = new AbortController();
   const label = describe(choice);
@@ -507,7 +761,7 @@ async function load(
   ghosts = [];
   ghostBusy = false;
   ghostAgain = false;
-  timeline.setProducers([]);
+  renderProducers();
   timeline.setData(null);
   frameVehicles = [];
   mapCtrl.clearVehicles();
@@ -517,7 +771,9 @@ async function load(
     timeZone: 'UTC',
     status: t('load.progress', { done: 0, total: 1 }),
     report: null,
-    gpsMissing: false,
+    marks: [],
+    mixed: [],
+    gtfsMissing: false,
     metric,
     feed: null,
     filter: { type: 'home' },
@@ -525,11 +781,9 @@ async function load(
   render({});
   bottomSheet.close();
 
-  const feed = index?.feeds[choice.feed];
-  const dates = feed ? datesInRange(feed, choice.from, choice.to) : [];
   const packages: Source[] = dates.map((date) => ({ feed: choice.feed, date }));
   selection = choice;
-  writeHash(selection, focus);
+  writeHash(selection, focus, hashProducers());
 
   try {
     const loaded = await call(w, { type: 'load', packages }, (done, total) => {
@@ -538,16 +792,32 @@ async function load(
       }
     });
     if (gen !== generation || loaded.type !== 'loaded') {
-      return;
+      return true;
     }
     ready = w;
+    options = [...loaded.recorded.map(recordedOption), ...variants];
+    wanted = null;
+    const available = new Set([
+      ...loaded.recorded,
+      ...variants.filter((o) => o.dates.length).map((o) => o.producer),
+    ]);
+    const gone = want.producers.filter((p) => !available.has(p));
+    if (gone.length) {
+      notify.warning(t('load.producersGone', { producers: gone.join(', ') }));
+    }
+    setTicked([
+      ...new Set([
+        ...(want.allRecorded ? loaded.recorded : []),
+        ...want.producers.filter((p) => available.has(p)),
+      ]),
+    ]);
     render({ status: t('load.gtfsLoading') });
 
     let cached: CachedLoad | null = null;
     try {
       const url = loaded.metas[loaded.metas.length - 1]?.gtfs;
       if (url) {
-        cached = await loadGtfs(choice.feed, url, {
+        cached = await loadGtfs(choice.feed, archiveUrl(url), {
           signal: gtfsAbort.signal,
           onProgress: (p) => {
             if (gen === generation) {
@@ -569,7 +839,7 @@ async function load(
     const gtfs = cached?.feed ?? null;
     if (gen !== generation) {
       gtfs?.release();
-      return;
+      return true;
     }
     if (cached?.restored) {
       notify.info(t('load.gtfsRestored', { label: cached.entry?.label ?? '' }));
@@ -590,7 +860,7 @@ async function load(
       binS: CONFIG.TIMELINE_BIN_S,
     });
     if (gen !== generation || bins.type !== 'timeline') {
-      return;
+      return true;
     }
     if (bins.days.length) {
       timeline.setData({
@@ -601,32 +871,32 @@ async function load(
         end: bins.end,
       });
     }
-    render({ timeZone, feed: gtfs, status: t('load.scoring') });
-
-    const stops: [string, number, number][] | null = gtfs
-      ? [...gtfs.stops.values()].map((s) => [s.id, s.lat, s.lon])
-      : null;
-    const scored = await call(w, { type: 'score', stops, timeZone });
-    if (gen !== generation || scored.type !== 'report') {
-      return;
+    render({ timeZone, feed: gtfs, gtfsMissing: !gtfs });
+    if (gtfs) {
+      await call(w, {
+        type: 'stops',
+        stops: [...gtfs.stops.values()].map((s) => [s.id, s.lat, s.lon]),
+      });
+      if (gen !== generation) {
+        return true;
+      }
     }
-    fullReport = scored.report;
-    render({ report: scored.report, status: null, gpsMissing: !gtfs });
-    timeline.setProducers(scored.report.producers);
-    notify.success(t('load.loaded', { label }));
     if (filter.type !== 'home') {
       select(filter);
-    } else {
-      requestFrame();
+    }
+    await syncProducers();
+    if (gen === generation && view?.report) {
+      notify.success(t('load.loaded', { label }));
     }
   } catch (err) {
     if (gen !== generation) {
-      return;
+      return true;
     }
     const reason = err instanceof Error ? err.message : String(err);
     render({ status: null });
     notify.error(t('load.failed', { label, reason }));
   }
+  return true;
 }
 
 async function archiveIndex(): Promise<[ArchiveIndex | null, string | null]> {
@@ -663,6 +933,26 @@ function archiveSection(
   };
 }
 
+/** The ticked producers carry over; another feed has its own recorded ones. */
+function wantedFor(feed: string): Wanted {
+  if (!selection) {
+    return { producers: [], allRecorded: true };
+  }
+  if (wanted && feed === selection.feed) {
+    return wanted;
+  }
+  if (feed === selection.feed) {
+    const producers = hashProducers();
+    return { producers: producers ?? [], allRecorded: producers === null };
+  }
+  return {
+    producers: tickedOptions()
+      .filter((o) => o.variant !== null)
+      .map((o) => o.producer),
+    allRecorded: true,
+  };
+}
+
 async function openLoad(): Promise<void> {
   const [index, error] = await archiveIndex();
   for (;;) {
@@ -681,7 +971,7 @@ async function openLoad(): Promise<void> {
       continue;
     }
     if (choice) {
-      await load(choice, index);
+      await load(choice, index, wantedFor(choice.feed));
     }
     return;
   }
@@ -698,11 +988,17 @@ async function boot(): Promise<void> {
   if (linked) {
     const [index, error] = await archiveIndex();
     if (index) {
-      const { focus, ...range } = linked;
-      await load(range, index, focus);
-      return;
+      const { focus, producers, feed, from, to } = linked;
+      const want = {
+        producers: producers ?? [],
+        allRecorded: producers === null,
+      };
+      if (await load({ feed, from, to }, index, want, focus)) {
+        return;
+      }
+    } else {
+      notify.error(error ?? '');
     }
-    notify.error(error ?? '');
   }
   renderEmpty();
   await showHelpPageOnce('welcome', { continueLabel: t('help.welcome.start') });

@@ -42,14 +42,19 @@ ${D},T1,3,30,C,${iso('10:20')},${iso('10:20')},${iso('10:25')},
 `;
 
 /**
- * Prediction rows for stop C as [time, predicted]; an empty predicted time is
- * a withdrawal.
+ * Prediction rows for stop C as [time, predicted arrival, predicted
+ * departure]; the departure defaults to the arrival, and neither is a
+ * withdrawal.
  */
-export function predictions(rows: [string, string | null][]): Row[] {
-  const lines = rows.map(([t, p]) => {
-    const v = p ? iso(p) : '';
-    return `${D},T1,3,30,p,${iso(t)},T1,C,${v},${v}`;
-  });
+export function predictions(
+  rows: [string, string | null, (string | null)?][],
+  producer = 'p'
+): Row[] {
+  const time = (hhmm: string | null) => (hhmm ? iso(hhmm) : '');
+  const lines = rows.map(
+    ([t, arr, dep = arr]) =>
+      `${D},T1,3,30,${producer},${iso(t)},T1,C,${time(arr)},${time(dep)}`
+  );
   return csv(
     [
       'service_date,trip_id_performed,trip_stop_sequence,scheduled_stop_sequence,producer,prediction_timestamp,trip_id_scheduled,stop_id,predicted_arrival_time,predicted_departure_time',

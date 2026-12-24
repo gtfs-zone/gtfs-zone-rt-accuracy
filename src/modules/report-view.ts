@@ -23,7 +23,7 @@ import {
   METRICS,
   type Metric,
 } from './metrics-format';
-import { isBaseline, producerColor } from './producer-colors';
+import { lineSwatch, type ProducerMark } from './producer-colors';
 
 export interface ReportViewState {
   label: string;
@@ -31,7 +31,11 @@ export interface ReportViewState {
   /** Set while loading or scoring. */
   status: string | null;
   report: Report | null;
-  gpsMissing: boolean;
+  /** The compared producers, in display order. */
+  marks: ProducerMark[];
+  /** Producers with days not replayed by their current version. */
+  mixed: { label: string; builds: string }[];
+  gtfsMissing: boolean;
   metric: Metric;
   /** Route and stop names; null without a GTFS snapshot. */
   feed: GTFSScheduled | null;
@@ -39,13 +43,8 @@ export interface ReportViewState {
   filter: MapFocus;
 }
 
-function swatch(producer: string, recorded: string[]): string {
-  const color = producerColor(producer, recorded);
-  const dashed = isBaseline(producer);
-  const line = dashed
-    ? `<line x1="1" y1="5" x2="15" y2="5" stroke="${color}" stroke-width="2" stroke-dasharray="4 3"/>`
-    : `<line x1="1" y1="5" x2="15" y2="5" stroke="${color}" stroke-width="2"/>`;
-  return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><svg width="16" height="10" aria-hidden="true">${line}</svg>${escapeHtml(producer)}</span>`;
+function swatch(mark: ProducerMark): string {
+  return `<span class="inline-flex items-center gap-1 whitespace-nowrap" title="${escapeHtml(mark.producer)}">${lineSwatch(mark)}${escapeHtml(mark.label)}</span>`;
 }
 
 function section(title: string, body: string): string {
@@ -81,18 +80,17 @@ function routeLabel(routeId: string, feed: GTFSScheduled | null): string {
 /** Producers as columns, one row per group, showing `metric`. */
 function breakdown(
   groups: GroupStats[],
-  report: Report,
+  marks: ProducerMark[],
   metric: Metric,
   label: (key: string) => string = escapeHtml,
   rowAttrs?: (key: string) => string
 ) {
-  const recorded = report.producers.filter((p) => !isBaseline(p));
   const fmt = formatMetric(metric);
   return table(
-    ['', ...report.producers.map((p) => swatch(p, recorded))],
+    ['', ...marks.map(swatch)],
     groups.map((g) => [
       label(g.key),
-      ...report.producers.map((p) => fmt(metricValue(g.producers[p], metric))),
+      ...marks.map((m) => fmt(metricValue(g.producers[m.producer], metric))),
     ]),
     rowAttrs ? groups.map((g) => rowAttrs(g.key)) : undefined
   );
@@ -133,17 +131,66 @@ function trail(state: ReportViewState): BreadcrumbItem<MapFocus>[] {
   }
 }
 
-function overall(report: Report): string {
-  const recorded = report.producers.filter((p) => !isBaseline(p));
+function overall(report: Report, marks: ProducerMark[]): string {
   return table(
     [t('report.producer'), ...METRICS.map(metricLabel)],
-    report.producers.map((p) => [
-      swatch(p, recorded),
+    marks.map((mark) => [
+      swatch(mark),
       ...METRICS.map((m) =>
-        formatMetric(m)(metricValue(report.overall.producers[p], m))
+        formatMetric(m)(metricValue(report.overall.producers[mark.producer], m))
       ),
     ])
   );
+}
+
+/** Something to know before reading the scores. */
+function note(text: string): string {
+  return `<p class="text-xs border-l-2 border-warning pl-2">${escapeHtml(text)}</p>`;
+}
+
+/** What the errors rest on: the shared samples, and what to know about them. */
+function basis(state: ReportViewState, report: Report): string {
+  const { counts, limiting, substituted } = report;
+  const label = (producer: string) =>
+    state.marks.find((m) => m.producer === producer)?.label ?? producer;
+  const vars = {
+    n: counts.shared.toLocaleString(),
+    share: counts.samples
+      ? ((counts.shared / counts.samples) * 100).toFixed(1)
+      : '0',
+  };
+  const shared =
+    report.producers.length > 1
+      ? t('report.shared', { ...vars, producers: report.producers.length })
+      : t('report.covered', vars);
+  const limit = !limiting
+    ? ''
+    : limiting.samples
+      ? ` ${t('report.limiting', { producer: label(limiting.producer), n: limiting.samples.toLocaleString() })}`
+      : ` ${t('report.fewest', { producer: label(limiting.producer) })}`;
+  const notes = [
+    ...state.mixed.map((m) =>
+      t('report.mixed', { producer: m.label, builds: m.builds })
+    ),
+    ...state.marks.flatMap(({ producer, label }) => {
+      const swaps = substituted[producer];
+      return [
+        swaps?.arrivals
+          ? t('report.arrivalsByDeparture', {
+              producer: label,
+              n: swaps.arrivals.toLocaleString(),
+            })
+          : '',
+        swaps?.departures
+          ? t('report.departuresByArrival', {
+              producer: label,
+              n: swaps.departures.toLocaleString(),
+            })
+          : '',
+      ].filter(Boolean);
+    }),
+  ];
+  return `<p class="text-sm" id="report-shared">${escapeHtml(shared + limit)}</p>${notes.map(note).join('')}`;
 }
 
 function metricPicker(metric: Metric): string {
@@ -203,44 +250,52 @@ export class ReportView {
     const parts: string[] = [];
     const filter = state.filter;
     const r = state.report;
+    const marks = state.marks.filter((m) => r?.producers.includes(m.producer));
     if (r) {
       parts.push(
         `<p class="text-sm">${escapeHtml(
           t('report.summary', {
             trips: r.counts.trips.toLocaleString(),
-            visits: r.counts.visitsScored.toLocaleString(),
+            visits: r.counts.visitsWithActual.toLocaleString(),
             samples: r.counts.samples.toLocaleString(),
           })
         )}</p>`
       );
       if (r.counts.unresolvedPredictions) {
         parts.push(
-          `<p class="text-xs text-warning">${escapeHtml(t('report.unresolved', { n: r.counts.unresolvedPredictions.toLocaleString() }))}</p>`
+          note(
+            t('report.unresolved', {
+              n: r.counts.unresolvedPredictions.toLocaleString(),
+            })
+          )
         );
       }
-      if (state.gpsMissing) {
-        parts.push(`<p class="text-xs opacity-70">${t('report.noGps')}</p>`);
+      if (state.gtfsMissing) {
+        parts.push(`<p class="text-xs opacity-70">${t('report.noGtfs')}</p>`);
       }
       if (r.counts.samples === 0) {
         parts.push(`<p class="text-sm">${t('report.noSamples')}</p>`);
+      } else if (marks.length === 0) {
+        parts.push(`<p class="text-sm">${t('report.noProducers')}</p>`);
       } else {
+        parts.push(basis(state, r));
         const m = state.metric;
         const byTrip = filter.type === 'vehicle';
         const byRoute = filter.type !== 'route' && !byTrip;
         parts.push(
-          section(t('report.overall'), overall(r)),
+          section(t('report.overall'), overall(r, marks)),
           metricPicker(m),
           section(
             t('report.chart', { metric: metricLongLabel(m) }),
             '<div id="horizon-chart" class="w-full"></div>'
           ),
-          section(t('report.byHorizon'), breakdown(r.byHorizon, r, m)),
+          section(t('report.byHorizon'), breakdown(r.byHorizon, marks, m)),
           byRoute
             ? section(
                 t('report.byRoute'),
                 breakdown(
                   r.byRoute,
-                  r,
+                  marks,
                   m,
                   (key) => routeLabel(key, state.feed),
                   (key) =>
@@ -250,10 +305,12 @@ export class ReportView {
                 )
               )
             : '',
-          byTrip ? '' : section(t('report.byDate'), breakdown(r.byDate, r, m)),
+          byTrip
+            ? ''
+            : section(t('report.byDate'), breakdown(r.byDate, marks, m)),
           section(
             t('report.byHour', { zone: state.timeZone }),
-            breakdown(r.byHour, r, m)
+            breakdown(r.byHour, marks, m)
           ),
           `<p class="text-xs opacity-70">${t('report.method')}</p>`
         );
@@ -262,7 +319,13 @@ export class ReportView {
     this.body.innerHTML = `<div class="flex flex-col gap-4">${parts.join('')}</div>`;
     const chartEl = this.body.querySelector<HTMLElement>('#horizon-chart');
     if (r && chartEl) {
-      renderHorizonChart(chartEl, r, state.metric, formatMetric(state.metric));
+      renderHorizonChart(
+        chartEl,
+        r,
+        marks,
+        state.metric,
+        formatMetric(state.metric)
+      );
     }
   }
 }

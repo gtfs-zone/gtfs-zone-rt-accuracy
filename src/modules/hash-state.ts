@@ -1,7 +1,9 @@
 /**
  * The archive selection and panel filter in the URL hash:
  * `#feed=<id>&from=<date>&to=<date>`, plus one of `route=<id>`,
- * `stop=<id>` or `vehicle=<key>&trip=<trip key>`.
+ * `stop=<id>` or `vehicle=<key>&trip=<trip key>`. One `producer=<name>` per
+ * compared producer follows when they are not simply all the recorded ones; an
+ * empty name alone means none.
  */
 
 import type { MapFocus } from '../map-controller';
@@ -14,6 +16,8 @@ export interface ArchiveSelection {
 
 export interface LinkState extends ArchiveSelection {
   focus: MapFocus;
+  /** The compared producers; null for all the recorded ones. */
+  producers: string[] | null;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,13 +47,17 @@ export function readHash(): LinkState | null {
   if (!feed || !from || !to || !DATE.test(from) || !DATE.test(to)) {
     return null;
   }
-  return { feed, from, to, focus: readFocus(params) };
+  const producers = params.has('producer')
+    ? params.getAll('producer').filter(Boolean)
+    : null;
+  return { feed, from, to, focus: readFocus(params), producers };
 }
 
-/** The hash for a selection and focus; '' with nothing loaded. */
+/** The hash for what is shown; '' with nothing loaded. */
 export function hashFor(
   selection: ArchiveSelection | null,
-  focus: MapFocus = { type: 'home' }
+  focus: MapFocus,
+  producers: string[] | null
 ): string {
   if (!selection) {
     return '';
@@ -67,17 +75,21 @@ export function hashFor(
     params.set('vehicle', focus.key);
     params.set('trip', focus.tripKey);
   }
+  for (const p of producers?.length === 0 ? [''] : (producers ?? [])) {
+    params.append('producer', p);
+  }
   return `#${params}`;
 }
 
 /** Replaces the hash; null clears it. */
 export function writeHash(
   selection: ArchiveSelection | null,
-  focus: MapFocus = { type: 'home' }
+  focus: MapFocus,
+  producers: string[] | null
 ): void {
   history.replaceState(
     null,
     '',
-    `${location.pathname}${location.search}${hashFor(selection, focus)}`
+    `${location.pathname}${location.search}${hashFor(selection, focus, producers)}`
   );
 }

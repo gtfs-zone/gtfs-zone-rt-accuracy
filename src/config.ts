@@ -23,4 +23,9 @@ export const CONFIG = {
 
   /** Longest archive date range one load may span. */
   MAX_RANGE_DAYS: 31,
+  /** Prediction rows above which the reader is asked before loading. */
+  WARN_ROWS: 6_000_000,
+  /** Peak tab memory, measured in Chromium: a base, and bytes per row. */
+  MEMORY_BASE: 900_000_000,
+  BYTES_PER_ROW: 45,
 } as const;

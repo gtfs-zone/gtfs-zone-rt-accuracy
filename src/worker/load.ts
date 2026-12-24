@@ -3,8 +3,12 @@
  * at a time, so no table is held whole.
  */
 
-import { CONFIG } from '../config';
-import { TABLE_ORDER, type DatasetBuilder } from '../metrics/dataset';
+import { archiveUrl, dayPath } from '../archive-base';
+import {
+  TABLE_ORDER,
+  type DatasetBuilder,
+  type PredictionBuilder,
+} from '../metrics/dataset';
 import { streamCsv } from './csv';
 import type { PackageMeta, Source } from './protocol';
 
@@ -15,17 +19,13 @@ interface DataPackage {
   gtfs_zone?: { coverage?: PackageMeta['coverage']; gtfs?: string };
 }
 
-export function archiveUrl(feed: string, date: string, path = ''): string {
-  return `${CONFIG.ARCHIVE_BASE}/tides/${encodeURIComponent(feed)}/${date}/${path}`;
-}
-
-/** Opens a file of a package, or null when it is missing. */
+/** Opens a file of an archive day, or null when it is missing. */
 async function openFile(
   { feed, date }: Source,
   path: string
 ): Promise<ReadableStream<Uint8Array> | null> {
   // Packages are served gzipped with Content-Encoding, so fetch decodes them.
-  const res = await fetch(archiveUrl(feed, date, path));
+  const res = await fetch(archiveUrl(dayPath(feed, date, path)));
   if (res.status === 404 || res.status === 403) {
     return null;
   }
@@ -35,12 +35,6 @@ async function openFile(
   return res.body;
 }
 
-export interface StreamedPackage {
-  meta: PackageMeta;
-  /** stop_time_predictions rows read. */
-  predictions: number;
-}
-
 /**
  * Stream one archive day into `builder`. Null when the day has no package, in
  * which case the builder is not touched.
@@ -48,7 +42,7 @@ export interface StreamedPackage {
 export async function streamSource(
   source: Source,
   builder: DatasetBuilder
-): Promise<StreamedPackage | null> {
+): Promise<PackageMeta | null> {
   const fallbackName = `${source.feed}-${source.date}`;
   const dpStream = await openFile(source, 'datapackage.json');
   if (!dpStream) {
@@ -64,7 +58,6 @@ export async function streamSource(
 
   builder.beginPackage();
   let found = 0;
-  let predictions = 0;
   for (const table of TABLE_ORDER) {
     const stream = await openFile(source, paths.get(table) ?? `${table}.csv`);
     if (!stream) {
@@ -72,9 +65,6 @@ export async function streamSource(
     }
     found++;
     const rows = await streamCsv(stream, (batch) => builder.rows(table, batch));
-    if (table === 'stop_time_predictions') {
-      predictions = rows;
-    }
     console.log(`[Load] ${fallbackName} ${table}: ${rows} rows`);
   }
   builder.endPackage();
@@ -82,12 +72,24 @@ export async function streamSource(
     throw new Error(`no TIDES tables in ${fallbackName}`);
   }
   return {
-    meta: {
-      name: dp.name ?? fallbackName,
-      title: dp.title ?? dp.name ?? fallbackName,
-      coverage: dp.gtfs_zone?.coverage ?? [],
-      gtfs: dp.gtfs_zone?.gtfs ?? null,
-    },
-    predictions,
+    name: dp.name ?? fallbackName,
+    title: dp.title ?? dp.name ?? fallbackName,
+    coverage: dp.gtfs_zone?.coverage ?? [],
+    gtfs: dp.gtfs_zone?.gtfs ?? null,
   };
+}
+
+/** Stream one day's predictions of a method variant into `builder`. */
+export async function streamVariant(
+  source: Source,
+  variant: string,
+  producer: string,
+  builder: PredictionBuilder
+): Promise<void> {
+  const path = `predictions/${encodeURIComponent(variant)}.csv`;
+  const stream = await openFile(source, path);
+  if (!stream) {
+    throw new Error(`${source.date} ${path}: not found`);
+  }
+  await streamCsv(stream, (batch) => builder.add(batch, producer));
 }
