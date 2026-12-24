@@ -6,6 +6,8 @@
 import Papa from 'papaparse';
 import type { Row } from '../metrics/dataset';
 
+export class CutShort extends Error {}
+
 /** Minimal Node-style readable, the shape Papa's stream parser accepts. */
 class PushStream {
   readable = true;
@@ -27,8 +29,10 @@ class PushStream {
 }
 
 /**
- * Parse a CSV with a header row, handing `onRows` one batch at a time. An
- * exception in `onRows` fails the parse instead of being swallowed by Papa.
+ * Parse a CSV with a header row, handing `onRows` one batch of whole rows at a
+ * time. An exception in `onRows` fails the parse instead of being swallowed by
+ * Papa. The archive ends every file with a line break, so without one the file
+ * was cut short: that throws `CutShort`, and the partial row is not handed on.
  */
 export async function streamCsv(
   source: ReadableStream<Uint8Array>,
@@ -37,6 +41,7 @@ export async function streamCsv(
   const stream = new PushStream();
   let failed: unknown = null;
   let count = 0;
+  let last = '';
   const done = new Promise<void>((resolve) => {
     Papa.parse<Row>(stream as unknown as File, {
       header: true,
@@ -69,12 +74,17 @@ export async function streamCsv(
       }
       const text = decoder.decode(value, { stream: true });
       if (text) {
+        last = text;
         stream.emit('data', text);
       }
     }
     const tail = decoder.decode();
     if (tail) {
+      last = tail;
       stream.emit('data', tail);
+    }
+    if (!last.endsWith('\n')) {
+      throw new CutShort();
     }
     stream.emit('end');
     await done;
@@ -82,6 +92,7 @@ export async function streamCsv(
       throw failed;
     }
   } catch (err) {
+    failed ??= err;
     await reader.cancel().catch(() => {});
     throw err;
   }

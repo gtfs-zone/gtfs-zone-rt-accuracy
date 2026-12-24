@@ -138,6 +138,9 @@ function seconds(time: string): number {
   return h * 3600 + m * 60 + s;
 }
 
+/** Ends with a line break, as the archive's files do. */
+const csv = (rows: Row[]) => `${Papa.unparse(rows)}\n`;
+
 interface Stop {
   seq: string;
   stopId: string;
@@ -347,10 +350,10 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
     files: new Map([
       ['datapackage.json', JSON.stringify(datapackage)],
       ...Object.entries(tables).map(
-        ([t, rows]) => [`${t}.csv`, Papa.unparse(rows)] as const
+        ([t, rows]) => [`${t}.csv`, csv(rows)] as const
       ),
       ...[...replayed].map(
-        ([id, rows]) => [`predictions/${id}.csv`, Papa.unparse(rows)] as const
+        ([id, rows]) => [`predictions/${id}.csv`, csv(rows)] as const
       ),
     ]),
   };

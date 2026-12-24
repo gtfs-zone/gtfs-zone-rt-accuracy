@@ -1,14 +1,25 @@
 /** Messages between the page and `accuracy.worker.ts`. */
 
+import type { Problem } from '../archive-file';
 import type { Ghost } from '../metrics/ghosts';
 import type { Report, ScoreFilter } from '../metrics/score';
 import type { TimelineDay } from '../metrics/timeline';
 import type { FrameVehicle } from '../metrics/vehicles';
 
-/** One TIDES package: a feed's day in the archive. */
+/** A feed's day in the archive: its package, or a variant's predictions. */
 export interface Source {
   feed: string;
   date: string;
+  /** Rows the index counts, to notice a file that was cut short. */
+  trips?: number;
+  predictions?: number;
+}
+
+/** What became of a file that could not be read. */
+export interface FileFailure {
+  path: string;
+  problem: Problem;
+  status?: number;
 }
 
 export interface CoverageInterval {
@@ -60,7 +71,13 @@ export type RequestBody =
 export type Request = RequestBody & { id: number };
 
 export type ResponseBody =
-  | { type: 'progress'; done: number; total: number }
+  | {
+      type: 'progress';
+      done: number;
+      total: number;
+      /** Set while a file is tried again. */
+      retry?: { path: string; attempt: number };
+    }
   | {
       type: 'loaded';
       metas: PackageMeta[];
@@ -77,6 +94,6 @@ export type ResponseBody =
       start: number;
       end: number;
     }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; file?: FileFailure };
 
 export type Response = ResponseBody & { id: number };

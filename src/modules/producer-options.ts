@@ -25,8 +25,9 @@ export interface ProducerOption {
   variant: string | null;
   /** Days of the range with predictions; empty for a recorded producer. */
   dates: string[];
-  /** Prediction rows over `dates`. */
+  /** Prediction rows over `dates`, and of each. */
   rows: number;
+  rowsByDate: Record<string, number>;
   /** The most used first. */
   builds: VariantBuild[];
 }
@@ -51,10 +52,12 @@ export function variantOptions(
     const siblings = variants.filter((o) => o.method === v.method);
     const replayed = dates.filter((d) => days[d]?.variants?.[v.id]);
     const builds = new Map<string, VariantBuild>();
+    const rowsByDate: Record<string, number> = {};
     let rows = 0;
     for (const d of replayed) {
       const entry = days[d].variants![v.id];
       rows += entry.rows;
+      rowsByDate[d] = entry.rows;
       const key = `${entry.version}|${entry.params_hash}`;
       const build = builds.get(key) ?? {
         version: entry.version,
@@ -74,6 +77,7 @@ export function variantOptions(
       summary: localized(v.method.summary),
       dates: replayed,
       rows,
+      rowsByDate,
       builds: [...builds.values()].sort((a, b) => b.days - a.days),
     };
   });
@@ -87,6 +91,7 @@ export function recordedOption(producer: string): ProducerOption {
     variant: null,
     dates: [],
     rows: 0,
+    rowsByDate: {},
     builds: [],
   };
 }

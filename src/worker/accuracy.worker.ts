@@ -1,10 +1,12 @@
 /**
  * Loads TIDES packages and scores them off the main thread. A `load` keeps
  * the joined dataset, `add` and `drop` change which method variants it has
- * predictions of, and each `score` reuses it. The fixes stay here: the page asks for the vehicles at a time (`frame`) and the timeline
- * bins (`timeline`) instead of holding them.
+ * predictions of, and each `score` reuses it. The fixes stay here: the page
+ * asks for the vehicles at a time (`frame`) and the timeline bins (`timeline`)
+ * instead of holding them.
  */
 
+import { FileError } from '../archive-file';
 import {
   DatasetBuilder,
   PredictionBuilder,
@@ -39,14 +41,12 @@ async function load(req: Extract<Request, { type: 'load' }>): Promise<void> {
   // next one is read.
   const metas: PackageMeta[] = [];
   for (const source of req.packages) {
-    const pkg = await streamSource(source, builder);
-    if (pkg) {
-      metas.push(pkg);
-    }
+    metas.push(
+      await streamSource(source, builder, (path, attempt) =>
+        post(id, { type: 'progress', done, total, retry: { path, attempt } })
+      )
+    );
     post(id, { type: 'progress', done: ++done, total });
-  }
-  if (metas.length === 0) {
-    throw new Error('no packages for the selection');
   }
   dataset = builder.finish();
   spans = metas.flatMap((m) =>
@@ -88,7 +88,19 @@ async function add(
   const builder = new PredictionBuilder(data.performed);
   const total = req.packages.length;
   for (const [i, source] of req.packages.entries()) {
-    await streamVariant(source, req.variant, req.producer, builder);
+    await streamVariant(
+      source,
+      req.variant,
+      req.producer,
+      builder,
+      (path, attempt) =>
+        post(req.id, {
+          type: 'progress',
+          done: i,
+          total,
+          retry: { path, attempt },
+        })
+    );
     post(req.id, { type: 'progress', done: i + 1, total });
   }
   for (const [producer, table] of builder.finish(data)) {
@@ -138,6 +150,10 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     post(req.id, {
       type: 'error',
       message: err instanceof Error ? err.message : String(err),
+      file:
+        err instanceof FileError
+          ? { path: err.path, problem: err.problem, status: err.status }
+          : undefined,
     });
   }
 };

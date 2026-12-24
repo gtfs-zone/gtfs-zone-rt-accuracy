@@ -6,7 +6,8 @@
  */
 
 import { getLocale, type Locale } from 'gtfs-zone-web-common/i18n/index';
-import { archiveUrl } from '../archive-base';
+import { FileError, readJson } from '../archive-file';
+import { problemText } from './load-failure';
 
 const SCHEMA_VERSION = 1;
 
@@ -157,17 +158,13 @@ let cached: Promise<ManifestResult> | null = null;
 export function fetchManifest(): Promise<ManifestResult> {
   cached ??= (async (): Promise<ManifestResult> => {
     try {
-      const res = await fetch(archiveUrl('methods.json'));
-      if (res.status === 404 || res.status === 403) {
+      return parseManifest(await readJson('methods.json'));
+    } catch (err) {
+      if (err instanceof FileError && err.problem === 'missing') {
         return { state: 'missing' };
       }
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      return parseManifest(await res.json());
-    } catch (err) {
       cached = null;
-      return { state: 'failed', reason: String((err as Error).message ?? err) };
+      return { state: 'failed', reason: problemText(err) };
     }
   })();
   return cached;

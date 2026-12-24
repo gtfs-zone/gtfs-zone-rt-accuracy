@@ -1,6 +1,6 @@
 /** `index.json` of rt-archive.gtfs.zone, written by gtfs-zone-rt-archive. */
 
-import { archiveUrl } from '../archive-base';
+import { readJson } from '../archive-file';
 
 /** Predictions of one method variant, replayed over a day. */
 export interface ArchiveVariant {
@@ -34,15 +34,21 @@ export interface ArchiveIndex {
 
 let cached: Promise<ArchiveIndex> | null = null;
 
+/** The index; a failure is not kept, so the next call reads it again. */
 export function fetchArchiveIndex(): Promise<ArchiveIndex> {
-  cached ??= fetch(archiveUrl('index.json')).then(async (res) => {
-    if (!res.ok) {
+  cached ??= readJson('index.json').then(
+    (index) => index as ArchiveIndex,
+    (err: unknown) => {
       cached = null;
-      throw new Error(`HTTP ${res.status}`);
+      throw err;
     }
-    return (await res.json()) as ArchiveIndex;
-  });
+  );
   return cached;
+}
+
+/** Read the index anew next time, as the archive may have been rebuilt. */
+export function forgetArchiveIndex(): void {
+  cached = null;
 }
 
 /** The archive's dates for `feed` in [from, to], sorted. */

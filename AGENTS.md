@@ -42,6 +42,10 @@ gtfs-zone-infra's `tofu/apps.tf`.
   and link only https URLs.
 - `src/worker/`: fetches and parses packages and runs the scorer off the main
   thread. `protocol.ts` is the message contract.
+- `src/archive-file.ts` reads every archive file: a few tries, a limit on
+  stalls, and a `FileError` naming the file. A range is never scored with a
+  file missing or cut short (row counts come from the index); the panel says
+  which one failed and offers a retry (`modules/load-failure.ts`).
 - `src/index.ts`: the shell (map + panel, from gtfs-zone-web-common), the load
   dialog, the producer picker (`modules/producer-picker.ts`), the GTFS snapshot
   for the map and the ghosts, and the panel timeline (`modules/timeline.ts`,

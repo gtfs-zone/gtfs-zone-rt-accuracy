@@ -143,6 +143,11 @@ function overall(report: Report, marks: ProducerMark[]): string {
   );
 }
 
+/** A line saying what is being waited for. */
+export function renderStatus(text: string): string {
+  return `<p class="flex items-center gap-2 text-sm"><span class="loading loading-spinner loading-xs"></span><span class="min-w-0 [overflow-wrap:anywhere]">${escapeHtml(text)}</span></p>`;
+}
+
 /** Something to know before reading the scores. */
 function note(text: string): string {
   return `<p class="text-xs border-l-2 border-warning pl-2">${escapeHtml(text)}</p>`;
@@ -242,9 +247,7 @@ export class ReportView {
   }
 
   render(state: ReportViewState): void {
-    const status = state.status
-      ? `<p class="flex items-center gap-2 text-sm"><span class="loading loading-spinner loading-xs"></span>${escapeHtml(state.status)}</p>`
-      : '';
+    const status = state.status ? renderStatus(state.status) : '';
     this.head.innerHTML = `<div class="flex flex-col gap-2">${renderBreadcrumbTrail(trail(state), this.href)}${status}</div>`;
 
     const parts: string[] = [];
