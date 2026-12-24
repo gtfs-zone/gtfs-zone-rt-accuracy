@@ -49,7 +49,8 @@ gtfs-zone-infra's `tofu/apps.tf`.
 - `src/index.ts`: the shell (map + panel, from gtfs-zone-web-common), the load
   dialog, the producer picker (`modules/producer-picker.ts`), the GTFS snapshot
   for the map and the ghosts, and the panel timeline (`modules/timeline.ts`,
-  data from `metrics/timeline.ts`) that places `vehicle_locations` on the map.
+  data from `metrics/timeline.ts`) that places `vehicle_locations` on the map. The timeline is one axis over
+  all loaded service days, joining bins by their maximum to fit the width.
 
 ## Conventions
 

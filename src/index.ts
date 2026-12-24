@@ -795,6 +795,7 @@ let gtfsAbort = new AbortController();
 async function loadSchedule(
   w: Worker,
   feed: string,
+  dates: string[],
   url: string | null
 ): Promise<boolean> {
   render({ status: t('load.gtfsLoading') });
@@ -808,7 +809,7 @@ async function loadSchedule(
       failures.show(
         'gtfs',
         t('load.gtfsFailed', { reason: problemText(err) }),
-        () => void retrySchedule(w, feed, url)
+        () => void retrySchedule(w, feed, dates, url)
       );
     }
   }
@@ -832,21 +833,14 @@ async function loadSchedule(
   }
   const bins = await call(w, {
     type: 'timeline',
+    dates,
     timeZone,
     binS: CONFIG.TIMELINE_BIN_S,
   });
   if (w !== worker || bins.type !== 'timeline') {
     return false;
   }
-  if (bins.days.length) {
-    timeline.setData({
-      days: bins.days,
-      zone: timeZone,
-      binS: CONFIG.TIMELINE_BIN_S,
-      start: bins.start,
-      end: bins.end,
-    });
-  }
+  timeline.setData(bins.range, timeZone);
   render({ timeZone, feed: gtfs, gtfsMissing: !gtfs });
   if (gtfs) {
     await call(w, {
@@ -861,13 +855,14 @@ async function loadSchedule(
 async function retrySchedule(
   w: Worker,
   feed: string,
+  dates: string[],
   url: string | null
 ): Promise<void> {
   if (w !== worker || syncing) {
     return;
   }
   syncing = true;
-  if (await loadSchedule(w, feed, url)) {
+  if (await loadSchedule(w, feed, dates, url)) {
     await syncProducers();
   }
 }
@@ -997,7 +992,9 @@ async function load(
       ]),
     ]);
     const url = loaded.metas[loaded.metas.length - 1]?.gtfs;
-    if (!(await loadSchedule(w, choice.feed, url ? archiveUrl(url) : null))) {
+    if (
+      !(await loadSchedule(w, choice.feed, dates, url ? archiveUrl(url) : null))
+    ) {
       return true;
     }
     if (filter.type !== 'home') {

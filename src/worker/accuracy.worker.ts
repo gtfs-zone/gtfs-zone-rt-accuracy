@@ -16,7 +16,7 @@ import { ghostsAt } from '../metrics/ghosts';
 import { LineCache } from '../metrics/polyline';
 import { score } from '../metrics/score';
 import { streamSource, streamVariant } from './load';
-import { timelineDays } from '../metrics/timeline';
+import { timelineRange } from '../metrics/timeline';
 import { vehiclesAt } from '../metrics/vehicles';
 import type { PackageMeta, Request, ResponseBody } from './protocol';
 
@@ -67,18 +67,16 @@ function timelineRequest(
 ) {
   const f = data.fixes;
   const str = (col: Int32Array) => Array.from(col, (i) => f.strings[i]);
-  const days = timelineDays(
+  const range = timelineRange(
     f.t,
     str(f.vehicle),
     str(f.trip),
     spans,
+    req.dates,
     req.timeZone,
     req.binS
   );
-  const [start, end] = f.t.length
-    ? [f.t[0], f.t[f.t.length - 1]]
-    : [Math.min(...spans.flat()), Math.max(...spans.flat())];
-  post(req.id, { type: 'timeline', days, start, end });
+  post(req.id, { type: 'timeline', range });
 }
 
 async function add(

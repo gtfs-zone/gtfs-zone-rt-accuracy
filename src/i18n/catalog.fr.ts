@@ -71,10 +71,13 @@ export const fr: Translation<typeof en> = {
 
   'slider.play': 'Lecture',
   'slider.pause': 'Pause',
+  'slider.back': 'Reculer de {minutes} minutes',
+  'slider.forward': 'Avancer de {minutes} minutes',
   'slider.time': 'Heure de la carte',
   'slider.vehicles': '{n} véhicules',
   'slider.ghosts': 'Fantômes',
   'timeline.title': 'Frise',
+  'timeline.axis': 'Véhicules',
   'timeline.recorded': '{date} : {share} % enregistré',
   'crumb.data': 'Données',
   'crumb.vehicle': 'Véhicule',
