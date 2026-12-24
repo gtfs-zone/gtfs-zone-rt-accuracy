@@ -3,7 +3,9 @@
  * specs: the reference weekday's subway, tram, route 1, route 66 and
  * CR-Providence trips, with seeded random delays as the actuals, vehicle
  * fixes between stops, and two producers whose predictions drift from the
- * actuals by different amounts.
+ * actuals by different amounts. Next to it, a manifest of a made-up prediction
+ * method and the predictions of its variants: the app must need no change for
+ * a method it has never heard of.
  */
 
 import { readFileSync } from 'node:fs';
@@ -26,9 +28,89 @@ const FIX_STEP = 60;
 const LOOKAHEAD = 3600;
 const DWELL = 20;
 /** Error per second of horizon: bias and spread. */
-const PRODUCERS: { name: string; bias: number; spread: number }[] = [
+interface Drift {
+  name: string;
+  bias: number;
+  spread: number;
+}
+const PRODUCERS: Drift[] = [
   { name: 'agency', bias: 0.04, spread: 0.12 },
   { name: 'vendor', bias: -0.02, spread: 0.06 },
+];
+
+const text = (en: string) => ({ en, fr: `${en} (fr)`, de: `${en} (de)` });
+const variant = (id: string, hours: number, params_hash: string) => ({
+  id,
+  producer: `gtfs.zone/${id}`,
+  method: 'tortoise',
+  params: { nap: hours, shell: null },
+  params_hash,
+});
+
+/** The archive's `methods.json`. */
+export const MANIFEST = {
+  schema_version: 1,
+  generator: { name: 'fixture', version: '1' },
+  methods: {
+    tortoise: {
+      version: 2,
+      name: text('Tortoise pace'),
+      summary: text(
+        'Assumes every vehicle is as steady as a tortoise & <never> naps.'
+      ),
+      needs: ['fixes', 'history'],
+      params: [
+        {
+          name: 'nap',
+          type: 'number',
+          default: 1,
+          unit: 'h',
+          description: text('How long the hare sleeps.'),
+        },
+        {
+          name: 'shell',
+          type: 'number',
+          default: null,
+          unit: 'kg',
+          description: text('Weight carried.'),
+        },
+      ],
+      credits: [
+        {
+          project: 'Fables',
+          authors: 'Aesop',
+          license: 'CC0-1.0',
+          url: 'https://example.org/fables',
+          idea: 'Slow and steady wins the race.',
+        },
+      ],
+    },
+  },
+  variants: [
+    variant('tortoise', 1, 'aaaaaaaa'),
+    variant('tortoise-late', 2, 'bbbbbbbb'),
+    variant('tortoise-new', 3, 'cccccccc'),
+  ],
+};
+
+/** The variants replayed on the day; the second one before version 2. */
+const VARIANTS: (Drift & { id: string; version: number; hash: string })[] = [
+  {
+    id: 'tortoise',
+    name: 'gtfs.zone/tortoise',
+    bias: 0.01,
+    spread: 0.05,
+    version: 2,
+    hash: 'aaaaaaaa',
+  },
+  {
+    id: 'tortoise-late',
+    name: 'gtfs.zone/tortoise-late',
+    bias: 0.08,
+    spread: 0.05,
+    version: 1,
+    hash: 'bbbbbbbb',
+  },
 ];
 
 /** Seeded PRNG (mulberry32), so every run builds the same package. */
@@ -113,6 +195,8 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
   }
 
   const rand = random(20261007);
+  const variantRand = random(20261008);
+  const replayed = new Map<string, Row[]>(VARIANTS.map((v) => [v.id, []]));
   const tripsPerformed: Row[] = [];
   const visits: Row[] = [];
   const fixes: Row[] = [];
@@ -189,10 +273,11 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
 
     // Each producer adds the delay already seen to the schedule, off by an
     // error that grows with the horizon.
-    for (const p of PRODUCERS) {
+    const predict = (p: Drift, rand: () => number, lookahead: number) => {
+      const out: Row[] = [];
       for (const [i, s] of stops.entries()) {
         for (
-          let ts = s.actual - LOOKAHEAD;
+          let ts = s.actual - lookahead;
           ts < s.actual;
           ts += PREDICTION_STEP
         ) {
@@ -202,7 +287,7 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
           const horizon = s.actual - ts;
           const error = horizon * (p.bias + gauss(rand) * p.spread);
           const predicted = iso(Math.round(s.sched + known + error));
-          predictions.push({
+          out.push({
             service_date: serviceDate,
             trip_id_performed: tripId,
             trip_stop_sequence: String(i + 1),
@@ -216,6 +301,13 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
           });
         }
       }
+      return out;
+    };
+    for (const p of PRODUCERS) {
+      predictions.push(...predict(p, rand, LOOKAHEAD));
+    }
+    for (const v of VARIANTS) {
+      replayed.get(v.id)!.push(...predict(v, variantRand, LOOKAHEAD / 2));
     }
   }
 
@@ -238,11 +330,27 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
       trips: tripsPerformed.length,
       predictions: predictions.length,
       coverage: 1,
+      variants: Object.fromEntries([
+        ...VARIANTS.map((v) => [
+          v.id,
+          {
+            version: v.version,
+            params_hash: v.hash,
+            rows: replayed.get(v.id)!.length,
+            bytes: 1,
+          },
+        ]),
+        // Withdrawn from the manifest, so it must not be offered.
+        ['hare', { version: 1, params_hash: 'dddddddd', rows: 1, bytes: 1 }],
+      ]),
     },
     files: new Map([
       ['datapackage.json', JSON.stringify(datapackage)],
       ...Object.entries(tables).map(
         ([t, rows]) => [`${t}.csv`, Papa.unparse(rows)] as const
+      ),
+      ...[...replayed].map(
+        ([id, rows]) => [`predictions/${id}.csv`, Papa.unparse(rows)] as const
       ),
     ]),
   };

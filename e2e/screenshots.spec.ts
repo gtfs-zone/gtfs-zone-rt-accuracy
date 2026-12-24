@@ -6,7 +6,7 @@
 
 import { test } from '@playwright/test';
 import { screenshot } from 'gtfs-zone-web-common/testing/helpers.js';
-import { openRoute, openScores } from './accuracy';
+import { openRoute, openScores, settle, toggleProducer } from './accuracy';
 
 test.describe('desktop', () => {
   test.beforeEach(async ({ page }, testInfo) => {
@@ -20,5 +20,30 @@ test.describe('desktop', () => {
   test('02 route-red', async ({ page }) => {
     await openRoute(page, 'Red');
     await screenshot(page, '02-route-red');
+  });
+
+  test('03 methods', async ({ page }) => {
+    await toggleProducer(page, 'gtfs.zone/tortoise');
+    await toggleProducer(page, 'gtfs.zone/tortoise-late');
+    await settle(page);
+    await screenshot(page, '03-methods');
+  });
+
+  test('04 methods-guide', async ({ page }) => {
+    await page.click('[data-methods]');
+    await settle(page);
+    await screenshot(page, '04-methods-guide');
+  });
+});
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('05 methods-phone', async ({ page }, testInfo) => {
+    await openScores(page, testInfo);
+    await page.click('#dock-browse');
+    await toggleProducer(page, 'gtfs.zone/tortoise');
+    await settle(page);
+    await screenshot(page, '05-methods-phone');
   });
 });
