@@ -1,22 +1,28 @@
 /**
  * Loads TIDES packages and scores them off the main thread. A `load` keeps
- * the joined dataset; each `score` reuses it, and the trip baselines built
- * while scoring are kept for later scores and for `frame`. The fixes stay
- * here: the page asks for the vehicles at a time (`frame`) and the timeline
- * bins (`timeline`) instead of holding them.
+ * the joined dataset, `add` and `drop` change which method variants it has
+ * predictions of, and each `score` reuses it. The fixes stay here: the page
+ * asks for the vehicles at a time (`frame`) and the timeline bins (`timeline`)
+ * instead of holding them.
  */
 
-import { BaselineCache } from '../metrics/baselines';
-import { DatasetBuilder, type Dataset } from '../metrics/dataset';
+import { FileError } from '../archive-file';
+import {
+  DatasetBuilder,
+  PredictionBuilder,
+  type Dataset,
+} from '../metrics/dataset';
 import { ghostsAt } from '../metrics/ghosts';
+import { LineCache } from '../metrics/polyline';
 import { score } from '../metrics/score';
-import { streamSource } from './load';
+import { streamSource, streamVariant } from './load';
 import { timelineDays } from '../metrics/timeline';
 import { vehiclesAt } from '../metrics/vehicles';
 import type { PackageMeta, Request, ResponseBody } from './protocol';
 
 let dataset: Dataset | null = null;
-let cache: BaselineCache | null = null;
+/** Trip lines for the ghosts; null until the stops are known. */
+let lines: LineCache | null = null;
 /** Recorded coverage of the loaded packages, as epoch-second intervals. */
 let spans: [number, number][] = [];
 
@@ -29,25 +35,20 @@ async function load(req: Extract<Request, { type: 'load' }>): Promise<void> {
   const total = req.packages.length;
   let done = 0;
   dataset = null;
-  cache = null;
+  lines = null;
   const builder = new DatasetBuilder();
   // One package at a time: its rows are folded in and dropped before the
   // next one is read.
   const metas: PackageMeta[] = [];
-  let predictions = 0;
   for (const source of req.packages) {
-    const pkg = await streamSource(source, builder);
-    if (pkg) {
-      metas.push(pkg.meta);
-      predictions += pkg.predictions;
-    }
+    metas.push(
+      await streamSource(source, builder, (path, attempt) =>
+        post(id, { type: 'progress', done, total, retry: { path, attempt } })
+      )
+    );
     post(id, { type: 'progress', done: ++done, total });
   }
-  if (metas.length === 0) {
-    throw new Error('no packages for the selection');
-  }
   dataset = builder.finish();
-  cache = new BaselineCache(dataset);
   spans = metas.flatMap((m) =>
     m.coverage.map(
       (c) =>
@@ -57,7 +58,7 @@ async function load(req: Extract<Request, { type: 'load' }>): Promise<void> {
         ]
     )
   );
-  post(id, { type: 'loaded', metas, predictions });
+  post(id, { type: 'loaded', metas, recorded: dataset.recorded });
 }
 
 function timelineRequest(
@@ -80,26 +81,32 @@ function timelineRequest(
   post(req.id, { type: 'timeline', days, start, end });
 }
 
-function scoreRequest(data: Dataset, req: Extract<Request, { type: 'score' }>) {
-  if (req.stops !== undefined || !cache) {
-    const stops = req.stops
-      ? new Map(
-          req.stops.map(([id, lat, lon]) => [
-            id,
-            [lat, lon] as [number, number],
-          ])
-        )
-      : undefined;
-    cache = new BaselineCache(data, stops);
+async function add(
+  data: Dataset,
+  req: Extract<Request, { type: 'add' }>
+): Promise<void> {
+  const builder = new PredictionBuilder(data.performed);
+  const total = req.packages.length;
+  for (const [i, source] of req.packages.entries()) {
+    await streamVariant(
+      source,
+      req.variant,
+      req.producer,
+      builder,
+      (path, attempt) =>
+        post(req.id, {
+          type: 'progress',
+          done: i,
+          total,
+          retry: { path, attempt },
+        })
+    );
+    post(req.id, { type: 'progress', done: i + 1, total });
   }
-  post(req.id, {
-    type: 'report',
-    report: score(data, {
-      baselines: cache,
-      timeZone: req.timeZone,
-      filter: req.filter,
-    }),
-  });
+  for (const [producer, table] of builder.finish(data)) {
+    data.predictions.set(producer, table);
+  }
+  post(req.id, { type: 'done' });
 }
 
 self.onmessage = async (e: MessageEvent<Request>) => {
@@ -110,17 +117,27 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     } else if (!dataset) {
       throw new Error('nothing loaded');
     } else if (req.type === 'score') {
-      scoreRequest(dataset, req);
+      post(req.id, { type: 'report', report: score(dataset, req) });
+    } else if (req.type === 'add') {
+      await add(dataset, req);
+    } else if (req.type === 'drop') {
+      req.producers.forEach((p) => dataset?.predictions.delete(p));
+      post(req.id, { type: 'done' });
+    } else if (req.type === 'stops') {
+      lines = new LineCache(
+        new Map(req.stops.map(([id, lat, lon]) => [id, [lat, lon]]))
+      );
+      post(req.id, { type: 'done' });
     } else if (req.type === 'timeline') {
       timelineRequest(dataset, req);
     } else {
       post(req.id, {
         type: 'frame',
         vehicles: vehiclesAt(dataset, req.time, req.maxAge),
-        ghosts: cache
+        ghosts: lines
           ? ghostsAt(
               dataset,
-              cache,
+              lines,
               req.time,
               req.producers,
               req.maxAge,
@@ -133,6 +150,10 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     post(req.id, {
       type: 'error',
       message: err instanceof Error ? err.message : String(err),
+      file:
+        err instanceof FileError
+          ? { path: err.path, problem: err.problem, status: err.status }
+          : undefined,
     });
   }
 };

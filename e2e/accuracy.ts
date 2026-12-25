@@ -14,7 +14,7 @@ import {
 } from 'gtfs-zone-web-common/testing/helpers.js';
 import { CONFIG } from '../src/config';
 import type { ArchiveIndex } from '../src/modules/archive-index';
-import { mbtaDemoTides, type ArchivedDay } from './tides-fixture';
+import { MANIFEST, mbtaDemoTides, type ArchivedDay } from './tides-fixture';
 
 const MAP_PATH = 'gtfsAccuracy.mapCtrl.map';
 
@@ -31,7 +31,7 @@ export async function settle(page: Page, extraMs = 800): Promise<void> {
 }
 
 /** Wait until the panel shows scores and no status line. */
-async function waitForScores(page: Page): Promise<void> {
+export async function waitForScores(page: Page): Promise<void> {
   await expect(page.locator('#horizon-chart')).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('#report-head .loading')).toHaveCount(0, {
     timeout: 90_000,
@@ -39,7 +39,11 @@ async function waitForScores(page: Page): Promise<void> {
 }
 
 /** Serve an archive that holds `day` of `FEED`, and its GTFS. */
-async function mockArchive(page: Page, day: ArchivedDay): Promise<void> {
+async function mockArchive(
+  page: Page,
+  day: ArchivedDay,
+  manifest: object | null
+): Promise<void> {
   const index: ArchiveIndex = {
     feeds: {
       [FEED]: { producer: 'agency', dates: { [day.date]: day.entry } },
@@ -58,6 +62,9 @@ async function mockArchive(page: Page, day: ArchivedDay): Promise<void> {
     if (pathname === '/index.json') {
       return route.fulfill({ json: index });
     }
+    if (pathname === '/methods.json' && manifest) {
+      return route.fulfill({ json: manifest });
+    }
     const body = pathname.startsWith(prefix)
       ? day.files.get(pathname.slice(prefix.length))
       : undefined;
@@ -73,11 +80,12 @@ async function mockArchive(page: Page, day: ArchivedDay): Promise<void> {
  */
 export async function openScores(
   page: Page,
-  testInfo: TestInfo
+  testInfo: TestInfo,
+  manifest: object | null = MANIFEST
 ): Promise<void> {
   tides ??= mbtaDemoTides(GTFS_URL);
   await preparePage(page, testInfo, { helpPages: ['welcome'] });
-  await mockArchive(page, tides);
+  await mockArchive(page, tides, manifest);
   await page.goto('/');
   await page.click('#load-btn');
   await page.locator(`[data-offer-id="${FEED}"]`).click();
@@ -95,4 +103,19 @@ export async function openRoute(page: Page, routeId: string): Promise<void> {
   await page.locator(`[data-route="${routeId}"]`).click();
   await waitForScores(page);
   await settle(page);
+}
+
+/** Tick or untick a producer in the picker, and wait for the new scores. */
+export async function toggleProducer(
+  page: Page,
+  producer: string
+): Promise<void> {
+  const row = page.locator(`[data-producer="${producer}"]`);
+  const pressed = await row.getAttribute('aria-pressed');
+  await row.click();
+  await expect(row).toHaveAttribute(
+    'aria-pressed',
+    pressed === 'true' ? 'false' : 'true'
+  );
+  await waitForScores(page);
 }

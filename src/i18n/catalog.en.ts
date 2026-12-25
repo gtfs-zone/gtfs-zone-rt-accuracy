@@ -31,10 +31,31 @@ export const en = {
   'load.gtfsLoading': 'Loading the GTFS snapshot',
   'load.gtfsProgress': 'Loading the GTFS snapshot - {file} {bytes}',
   'load.gtfsIndexing': 'Indexing the GTFS snapshot',
-  'load.gtfsFailed': 'No GTFS snapshot: {reason}. The gps baseline is skipped.',
+  'load.gtfsFailed':
+    'No GTFS snapshot: {reason}. There are no route names, stops or ghosts.',
   'load.scoring': 'Scoring predictions',
   'load.loaded': 'Loaded {label}',
   'load.failed': 'Could not load {label}: {reason}',
+  'load.producer': 'Loading {producer} {done}/{total}',
+  'load.producerFailed': 'Could not load {producer}: {reason}',
+  'load.producersGone': 'Not available for these days: {producers}',
+  'load.bigTitle': 'Load this much?',
+  'load.big':
+    'This is about {rows} million prediction rows and may take {memory} GB of memory. The tab may run out of it, above all on a phone. Fewer days or producers need less.',
+  'load.bigConfirm': 'Load anyway',
+  'load.index': 'Reading the archive index',
+  'load.noDays': 'The archive has no days for {label}. Pick others with Load.',
+  'load.dayFileFailed': '{file} of {date} ({reason})',
+  'load.fileFailed': '{file} ({reason})',
+  'load.retrying': 'trying {file} again (try {attempt})',
+  'load.retry': 'Retry',
+  'load.problem.network': 'the connection failed',
+  'load.problem.stalled': 'it stopped arriving',
+  'load.problem.http': 'the server answered with error {status}',
+  'load.problem.missing': 'it is not in the archive',
+  'load.problem.incomplete': 'it arrived incomplete',
+  'load.problem.changed': 'it was replaced while being read',
+  'load.scoringFailed': 'Could not score the predictions: {reason}',
   'load.feedDays': '{producer}, {n} days, last {last}',
   'load.dates': 'Dates',
   'load.full': 'Fully recorded',
@@ -55,12 +76,26 @@ export const en = {
   'crumb.vehicle': 'Vehicle',
   'crumb.vehicleTrip': '{vehicle}, trip {trip}',
 
+  'producers.title': 'Compared producers: {n} of {total}',
+  'producers.recorded': 'recorded',
+  'producers.days_one': '{n} of {count} day',
+  'producers.days_other': '{n} of {count} days',
+  'producers.noDays': 'No predictions for the loaded days',
+  'producers.mixed': 'older versions',
+  'producers.oldBuild_one':
+    'older v{version} with params {hash} on {count} day',
+  'producers.oldBuild_other':
+    'older v{version} with params {hash} on {count} days',
+  'producers.build_one': 'v{version} with params {hash} on {count} day',
+  'producers.build_other': 'v{version} with params {hash} on {count} days',
+  'producers.about': 'About the methods',
+
   'report.summary':
-    '{trips} trips, {visits} stop visits scored, {samples} samples.',
+    '{trips} trips, {visits} stop visits with an actual time, {samples} samples.',
   'report.unresolved':
     '{n} prediction rows could not be matched to a scheduled trip and stop.',
   'report.noSamples':
-    'No stop visit has both a prediction and an actual time, so there is nothing to score.',
+    'No stop visit has an actual time, so there is nothing to score.',
   'report.metric': 'Metric',
   'report.overall': 'Overall',
   'report.byHorizon': 'By horizon (minutes before the actual time)',
@@ -70,10 +105,24 @@ export const en = {
   'report.byHour': 'By local hour ({zone})',
   'report.gap': 'Gap {from} to {to} ({minutes} min)',
   'report.producer': 'Producer',
+  'report.covered':
+    'Errors rest on the {n} samples ({share}%) with a prediction.',
+  'report.shared':
+    'Errors rest on the {n} samples ({share}%) that all {producers} producers cover.',
+  'report.limiting':
+    '{producer} limits this most: {n} more would count without it.',
+  'report.fewest': '{producer} covers the fewest samples.',
+  'report.mixed':
+    '{producer} was not replayed with its current version on every day: {builds}. Days with different versions are not comparable.',
+  'report.arrivalsByDeparture':
+    '{producer}: {n} samples score an arrival against a predicted departure, for lack of a predicted arrival.',
+  'report.departuresByArrival':
+    '{producer}: {n} samples score a departure against a predicted arrival, for lack of a predicted departure.',
+  'report.noProducers': 'Pick at least one producer to see scores.',
+  'report.noGtfs':
+    'Route names, stops and ghosts need the GTFS snapshot, which did not load.',
   'report.method':
-    'Each stop visit is sampled every minute from its first prediction to its actual time. Errors are predicted minus actual, in minutes; a positive bias means late. A sample counts only when every producer had a prediction; coverage is the share of samples where one did.',
-  'report.noGps':
-    'The gps baseline needs the GTFS snapshot, which did not load.',
+    'Each stop visit is sampled every minute over the 3 hours before its actual time. Errors are predicted minus actual, in minutes; a positive bias means late. A sample counts towards the errors only when every compared producer had a prediction. Coverage is the share of all samples where one had a prediction, so a producer that only predicts an hour ahead covers about a third.',
 
   'metric.mae': 'MAE',
   'metric.median': 'Median',
@@ -85,8 +134,8 @@ export const en = {
   'metric.medianLong': 'Median absolute error (min)',
   'metric.p90Long': '90th percentile absolute error (min)',
   'metric.biasLong': 'Mean signed error (min, + = late)',
-  'metric.coverageLong': 'Share of samples with a prediction',
-  'metric.nLong': 'Samples scored head to head',
+  'metric.coverageLong': 'Share of all samples with a prediction',
+  'metric.nLong': 'Samples the errors rest on',
 
   'help.welcome.label': 'Welcome',
   'help.welcome.title': 'Welcome to accuracy.rt.gtfs.zone',
@@ -97,47 +146,39 @@ export const en = {
   'help.welcome.score': 'Read the scores',
   'help.welcome.scoreText':
     'Each producer is compared with actual times by horizon, route, date and hour.',
-  'help.welcome.baselines': 'Compare with baselines',
-  'help.welcome.baselinesText':
-    'schedule, last-stop and gps are simple predictions made in your browser. A good feed beats them.',
+  'help.welcome.methods': 'Compare with other methods',
+  'help.welcome.methodsText':
+    'Pick the prediction methods to set beside the recorded predictions. Each one says how it works and where its idea comes from.',
   'help.welcome.replay': 'Replay the day',
   'help.welcome.replayText':
     'Drag across the timeline in the panel to see where the vehicles were.',
   'help.welcome.start': 'Get started!',
 
-  'help.baselines.label': 'Baselines',
-  'help.baselines.title': 'How the baselines predict',
-  'help.baselines.schedule':
-    'schedule: the scheduled time, as if the vehicle were always on time.',
-  'help.baselines.lastStop':
-    'last-stop: the delay at the last stop the vehicle left, carried to every later stop. Before the trip departs, how late its departure already is.',
-  'help.baselines.gps':
-    'gps: the latest vehicle position, at most 5 minutes old, placed on the line through the trip stops within a window around the schedule (see The gps window). Its delay is the time of the fix minus the scheduled time at that point.',
-  'help.baselines.floor': 'No baseline predicts a time before the sample time.',
-
-  'help.gpsWindow.label': 'The gps window',
-  'help.gpsWindow.title': 'The gps window',
-  'help.gpsWindow.why':
-    'A vehicle position alone does not say which part of a trip it belongs to: a loop or an out-and-back route passes the same street twice. The gps baseline only looks for the vehicle where the schedule allows it to be at the time of the fix.',
-  'help.gpsWindow.window':
-    'The window runs from where the schedule had the vehicle 60 minutes before the fix (the vehicle is up to 60 min late) to where it will have it 10 minutes after (up to 10 min early).',
-  'help.gpsWindow.edges':
-    'The fix is placed on the nearest point of the trip line inside the window. A vehicle further off than the window allows is placed at its edge.',
-  'help.gpsWindow.delay':
-    'The delay is the time of the fix minus the scheduled time at that point, interpolated between stops.',
-  'help.gpsWindow.origin':
-    'Within 50 m of the first stop the trip counts as not yet departed: the delay is how late its departure already is, never negative.',
-  'help.gpsWindow.age':
-    'Only the latest fix is used, and only while it is at most 5 minutes old.',
-  'help.gpsWindow.scheduled': 'scheduled now',
-  'help.gpsWindow.fix': 'fix',
-  'help.gpsWindow.late': '60 min late',
-  'help.gpsWindow.early': '10 min early',
+  'methods.label': 'Methods',
+  'methods.title': 'Prediction methods',
+  'methods.intro':
+    'gtfs.zone replays these methods over the recorded days, giving each only what was known at the time. Pick them in the panel to compare them with the recorded predictions.',
+  'methods.caveat':
+    'Actual times come from the same vehicle positions these methods read, while an agency may predict from other data. That can favor these methods shortly before a stop.',
+  'methods.none': 'No replayed methods are published.',
+  'methods.unsupported':
+    'The list of methods has format {version}, which this version of the app cannot read, so no methods are offered.',
+  'methods.failed': 'Could not read the list of methods: {reason}',
+  'methods.needs': 'Uses: {needs}',
+  'methods.need.schedule': 'the timetable',
+  'methods.need.fixes': 'the vehicle’s positions',
+  'methods.need.recent': 'other vehicles earlier that day',
+  'methods.need.history': 'earlier days',
+  'methods.params': 'Params',
+  'methods.off': 'off',
+  'methods.yes': 'yes',
+  'methods.no': 'no',
+  'methods.credits': 'Credits',
 
   'help.ghosts.label': 'Ghosts',
   'help.ghosts.title': 'Ghost vehicles',
   'help.ghosts.text':
-    'Turn on a producer in the timeline to draw a ghost for each vehicle: a ring where the delay that producer gives at the next stop puts the vehicle on the line through the trip stops. A dashed line joins it to the real vehicle. Baselines have dashed rings.',
+    'Turn on a producer in the timeline to draw a ghost for each vehicle: a ring where the delay that producer gives at the next stop puts the vehicle on the line through the trip stops. A dashed line joins it to the real vehicle.',
   'help.ghosts.filter':
     'Click a route, stop or vehicle to narrow the scores and the ghosts to it. Click empty map to show everything again.',
 

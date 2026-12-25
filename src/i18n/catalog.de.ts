@@ -36,10 +36,31 @@ export const de: Translation<typeof en> = {
   'load.gtfsProgress': 'GTFS-Momentaufnahme wird geladen - {file} {bytes}',
   'load.gtfsIndexing': 'GTFS-Momentaufnahme wird indiziert',
   'load.gtfsFailed':
-    'Keine GTFS-Momentaufnahme: {reason}. Die gps-Referenz entfällt.',
+    'Keine GTFS-Momentaufnahme: {reason}. Liniennamen, Haltestellen und Geister fehlen.',
   'load.scoring': 'Prognosen werden bewertet',
   'load.loaded': '{label} geladen',
   'load.failed': '{label} konnte nicht geladen werden: {reason}',
+  'load.producer': '{producer} wird geladen {done}/{total}',
+  'load.producerFailed': '{producer} konnte nicht geladen werden: {reason}',
+  'load.producersGone': 'Für diese Tage nicht verfügbar: {producers}',
+  'load.bigTitle': 'So viel laden?',
+  'load.big':
+    'Das sind etwa {rows} Millionen Prognosezeilen, die bis zu {memory} GB Speicher belegen können. Dem Tab kann der Speicher ausgehen, vor allem auf einem Telefon. Weniger Tage oder Erzeuger brauchen weniger.',
+  'load.bigConfirm': 'Trotzdem laden',
+  'load.index': 'Archivindex wird gelesen',
+  'load.noDays':
+    'Das Archiv hat keine Tage für {label}. Wählen Sie andere über Laden.',
+  'load.dayFileFailed': '{file} vom {date} ({reason})',
+  'load.fileFailed': '{file} ({reason})',
+  'load.retrying': '{file} wird erneut versucht (Versuch {attempt})',
+  'load.retry': 'Erneut versuchen',
+  'load.problem.network': 'die Verbindung ist fehlgeschlagen',
+  'load.problem.stalled': 'sie kam nicht weiter an',
+  'load.problem.http': 'der Server antwortete mit Fehler {status}',
+  'load.problem.missing': 'sie ist nicht im Archiv',
+  'load.problem.incomplete': 'sie kam unvollständig an',
+  'load.problem.changed': 'sie wurde während des Lesens ersetzt',
+  'load.scoringFailed': 'Die Prognosen konnten nicht bewertet werden: {reason}',
   'load.feedDays': '{producer}, {n} Tage, zuletzt {last}',
   'load.dates': 'Daten',
   'load.full': 'Vollständig aufgezeichnet',
@@ -60,12 +81,26 @@ export const de: Translation<typeof en> = {
   'crumb.vehicle': 'Fahrzeug',
   'crumb.vehicleTrip': '{vehicle}, Fahrt {trip}',
 
+  'producers.title': 'Verglichene Erzeuger: {n} von {total}',
+  'producers.recorded': 'aufgezeichnet',
+  'producers.days_one': '{n} von {count} Tag',
+  'producers.days_other': '{n} von {count} Tagen',
+  'producers.noDays': 'Keine Prognosen für die geladenen Tage',
+  'producers.mixed': 'ältere Versionen',
+  'producers.oldBuild_one':
+    'ältere v{version} mit Parametern {hash} an {count} Tag',
+  'producers.oldBuild_other':
+    'ältere v{version} mit Parametern {hash} an {count} Tagen',
+  'producers.build_one': 'v{version} mit Parametern {hash} an {count} Tag',
+  'producers.build_other': 'v{version} mit Parametern {hash} an {count} Tagen',
+  'producers.about': 'Über die Methoden',
+
   'report.summary':
-    '{trips} Fahrten, {visits} Halte bewertet, {samples} Stichproben.',
+    '{trips} Fahrten, {visits} Halte mit Ist-Zeit, {samples} Stichproben.',
   'report.unresolved':
     '{n} Prognosezeilen konnten keiner geplanten Fahrt und Haltestelle zugeordnet werden.',
   'report.noSamples':
-    'Kein Halt hat sowohl eine Prognose als auch eine Ist-Zeit, daher gibt es nichts zu bewerten.',
+    'Kein Halt hat eine Ist-Zeit, daher gibt es nichts zu bewerten.',
   'report.metric': 'Kennzahl',
   'report.overall': 'Gesamt',
   'report.byHorizon': 'Nach Horizont (Minuten vor der Ist-Zeit)',
@@ -75,10 +110,25 @@ export const de: Translation<typeof en> = {
   'report.byHour': 'Nach Ortszeit-Stunde ({zone})',
   'report.gap': 'Lücke von {from} bis {to} ({minutes} min)',
   'report.producer': 'Erzeuger',
+  'report.covered':
+    'Die Fehler beruhen auf den {n} Stichproben ({share} %) mit einer Prognose.',
+  'report.shared':
+    'Die Fehler beruhen auf den {n} Stichproben ({share} %), die alle {producers} Erzeuger abdecken.',
+  'report.limiting':
+    '{producer} begrenzt das am stärksten: Ohne ihn würden {n} mehr zählen.',
+  'report.fewest': '{producer} deckt die wenigsten Stichproben ab.',
+  'report.mixed':
+    '{producer} wurde nicht an jedem Tag mit der aktuellen Version nachgespielt: {builds}. Tage mit verschiedenen Versionen sind nicht vergleichbar.',
+  'report.arrivalsByDeparture':
+    '{producer}: {n} Stichproben vergleichen eine Ankunft mit einer prognostizierten Abfahrt, weil keine Ankunft prognostiziert war.',
+  'report.departuresByArrival':
+    '{producer}: {n} Stichproben vergleichen eine Abfahrt mit einer prognostizierten Ankunft, weil keine Abfahrt prognostiziert war.',
+  'report.noProducers':
+    'Wählen Sie mindestens einen Erzeuger, um Bewertungen zu sehen.',
+  'report.noGtfs':
+    'Liniennamen, Haltestellen und Geister benötigen die GTFS-Momentaufnahme, die nicht geladen werden konnte.',
   'report.method':
-    'Jeder Halt wird jede Minute von seiner ersten Prognose bis zu seiner Ist-Zeit abgetastet. Fehler sind Prognose minus Ist-Zeit, in Minuten; ein positiver Bias bedeutet verspätet. Eine Stichprobe zählt nur, wenn jeder Erzeuger eine Prognose hatte; die Abdeckung ist der Anteil der Stichproben, in denen er eine hatte.',
-  'report.noGps':
-    'Die gps-Referenz benötigt die GTFS-Momentaufnahme, die nicht geladen werden konnte.',
+    'Jeder Halt wird in den 3 Stunden vor seiner Ist-Zeit jede Minute abgetastet. Fehler sind Prognose minus Ist-Zeit, in Minuten; ein positiver Bias bedeutet verspätet. Eine Stichprobe zählt für die Fehler nur, wenn jeder verglichene Erzeuger eine Prognose hatte. Die Abdeckung ist der Anteil aller Stichproben, in denen ein Erzeuger eine hatte: Wer nur eine Stunde im Voraus prognostiziert, deckt etwa ein Drittel ab.',
 
   'metric.mae': 'MAE',
   'metric.median': 'Median',
@@ -91,8 +141,8 @@ export const de: Translation<typeof en> = {
   'metric.p90Long': '90. Perzentil des absoluten Fehlers (min)',
   'metric.biasLong':
     'Mittlerer vorzeichenbehafteter Fehler (min, + = verspätet)',
-  'metric.coverageLong': 'Anteil der Stichproben mit einer Prognose',
-  'metric.nLong': 'Im direkten Vergleich bewertete Stichproben',
+  'metric.coverageLong': 'Anteil aller Stichproben mit einer Prognose',
+  'metric.nLong': 'Stichproben, auf denen die Fehler beruhen',
 
   'help.welcome.label': 'Willkommen',
   'help.welcome.title': 'Willkommen bei accuracy.rt.gtfs.zone',
@@ -104,48 +154,39 @@ export const de: Translation<typeof en> = {
   'help.welcome.score': 'Bewertungen lesen',
   'help.welcome.scoreText':
     'Jeder Erzeuger wird nach Horizont, Linie, Datum und Stunde mit den Ist-Zeiten verglichen.',
-  'help.welcome.baselines': 'Mit Referenzen vergleichen',
-  'help.welcome.baselinesText':
-    'schedule, last-stop und gps sind einfache Prognosen, die in Ihrem Browser berechnet werden. Ein guter Feed schlägt sie.',
+  'help.welcome.methods': 'Mit anderen Methoden vergleichen',
+  'help.welcome.methodsText':
+    'Wählen Sie die Prognosemethoden, die neben den aufgezeichneten Prognosen stehen sollen. Jede sagt, wie sie arbeitet und woher ihre Idee stammt.',
   'help.welcome.replay': 'Den Tag nachspielen',
   'help.welcome.replayText':
     'Ziehe über die Zeitleiste im Panel, um zu sehen, wo die Fahrzeuge waren.',
   'help.welcome.start': 'Los geht’s!',
 
-  'help.baselines.label': 'Referenzen',
-  'help.baselines.title': 'Wie die Referenzen prognostizieren',
-  'help.baselines.schedule':
-    'schedule: die Fahrplanzeit, als wäre das Fahrzeug immer pünktlich.',
-  'help.baselines.lastStop':
-    'last-stop: die Verspätung an der letzten Haltestelle, die das Fahrzeug verlassen hat, übertragen auf alle folgenden Haltestellen. Vor Fahrtbeginn die bereits bestehende Verspätung der Abfahrt.',
-  'help.baselines.gps':
-    'gps: die letzte Fahrzeugposition, höchstens 5 Minuten alt, auf die Linie durch die Haltestellen der Fahrt gelegt, innerhalb eines Fensters um den Fahrplan (siehe Das gps-Fenster). Ihre Verspätung ist die Zeit der Position minus die Fahrplanzeit an diesem Punkt.',
-  'help.baselines.floor':
-    'Keine Referenz prognostiziert eine Zeit vor dem Zeitpunkt der Stichprobe.',
-
-  'help.gpsWindow.label': 'Das gps-Fenster',
-  'help.gpsWindow.title': 'Das gps-Fenster',
-  'help.gpsWindow.why':
-    'Eine Fahrzeugposition allein sagt nicht, zu welchem Teil einer Fahrt sie gehört: Eine Schleife oder eine Linie mit Hin- und Rückweg fährt dieselbe Strasse zweimal. Die gps-Referenz sucht das Fahrzeug nur dort, wo der Fahrplan es zur Zeit der Position erlaubt.',
-  'help.gpsWindow.window':
-    'Das Fenster reicht von dort, wo der Fahrplan das Fahrzeug 60 Minuten vor der Position hatte (bis zu 60 Min. Verspätung), bis dorthin, wo er es 10 Minuten danach hat (bis zu 10 Min. zu früh).',
-  'help.gpsWindow.edges':
-    'Die Position wird auf den nächsten Punkt der Fahrtlinie innerhalb des Fensters gelegt. Ein Fahrzeug, das weiter weg ist, als das Fenster erlaubt, landet an dessen Rand.',
-  'help.gpsWindow.delay':
-    'Die Verspätung ist die Zeit der Position minus die Fahrplanzeit an diesem Punkt, zwischen den Haltestellen interpoliert.',
-  'help.gpsWindow.origin':
-    'Innerhalb von 50 m der ersten Haltestelle gilt die Fahrt als noch nicht abgefahren: Die Verspätung ist, wie spät ihre Abfahrt schon ist, nie negativ.',
-  'help.gpsWindow.age':
-    'Nur die letzte Position zählt, und nur solange sie höchstens 5 Minuten alt ist.',
-  'help.gpsWindow.scheduled': 'Fahrplan jetzt',
-  'help.gpsWindow.fix': 'Position',
-  'help.gpsWindow.late': '60 Min. spät',
-  'help.gpsWindow.early': '10 Min. früh',
+  'methods.label': 'Methoden',
+  'methods.title': 'Prognosemethoden',
+  'methods.intro':
+    'gtfs.zone spielt diese Methoden auf den aufgezeichneten Tagen nach und gibt jeder nur, was zum jeweiligen Zeitpunkt bekannt war. Wählen Sie sie im Panel aus, um sie mit den aufgezeichneten Prognosen zu vergleichen.',
+  'methods.caveat':
+    'Die Ist-Zeiten stammen aus denselben Fahrzeugpositionen, die diese Methoden lesen, während ein Betreiber aus anderen Daten prognostizieren kann. Das kann diese Methoden kurz vor einem Halt begünstigen.',
+  'methods.none': 'Es sind keine nachgespielten Methoden veröffentlicht.',
+  'methods.unsupported':
+    'Die Methodenliste hat das Format {version}, das diese Version der App nicht lesen kann. Es werden daher keine Methoden angeboten.',
+  'methods.failed': 'Die Methodenliste konnte nicht gelesen werden: {reason}',
+  'methods.needs': 'Nutzt: {needs}',
+  'methods.need.schedule': 'den Fahrplan',
+  'methods.need.fixes': 'die Positionen des Fahrzeugs',
+  'methods.need.recent': 'andere Fahrzeuge früher am selben Tag',
+  'methods.need.history': 'frühere Tage',
+  'methods.params': 'Parameter',
+  'methods.off': 'aus',
+  'methods.yes': 'ja',
+  'methods.no': 'nein',
+  'methods.credits': 'Quellen',
 
   'help.ghosts.label': 'Geister',
   'help.ghosts.title': 'Geisterfahrzeuge',
   'help.ghosts.text':
-    'Schalte in der Zeitleiste einen Produzenten ein, um für jedes Fahrzeug einen Geist zu zeichnen: einen Ring dort, wo die Verspätung, die dieser Produzent an der nächsten Haltestelle angibt, das Fahrzeug auf der Linie durch die Haltestellen der Fahrt platziert. Eine gestrichelte Linie verbindet ihn mit dem echten Fahrzeug. Referenzen haben gestrichelte Ringe.',
+    'Schalte in der Zeitleiste einen Erzeuger ein, um für jedes Fahrzeug einen Geist zu zeichnen: einen Ring dort, wo die Verspätung, die dieser Erzeuger an der nächsten Haltestelle angibt, das Fahrzeug auf der Linie durch die Haltestellen der Fahrt platziert. Eine gestrichelte Linie verbindet ihn mit dem echten Fahrzeug.',
   'help.ghosts.filter':
     'Klicken Sie auf eine Linie, eine Haltestelle oder ein Fahrzeug, um die Bewertungen und Geister darauf einzuschränken. Ein Klick auf eine leere Stelle der Karte zeigt wieder alles.',
 

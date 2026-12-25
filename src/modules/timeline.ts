@@ -10,7 +10,7 @@ import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { CONFIG } from '../config';
 import { t } from '../i18n/messages';
 import type { TimelineDay } from '../metrics/timeline';
-import { isBaseline, producerColor } from './producer-colors';
+import { DASHES, type ProducerMark } from './producer-colors';
 
 const PLAY_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
@@ -35,8 +35,9 @@ function storedGhosts(): Set<string> {
   }
 }
 
-function ring(color: string, dashed: boolean): string {
-  return `<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="${color}" stroke-width="2"${dashed ? ' stroke-dasharray="3 2"' : ''}/></svg>`;
+function ring({ color, dash }: ProducerMark): string {
+  const dashes = DASHES[dash];
+  return `<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="${color}" stroke-width="2"${dashes.length ? ` stroke-dasharray="${dashes.join(' ')}"` : ''}/></svg>`;
 }
 
 /** Chip tint for the share of a day that was recorded. */
@@ -63,7 +64,7 @@ export interface TimelineData {
 
 export class Timeline {
   private data: TimelineData | null = null;
-  private producers: string[] = [];
+  private producers: ProducerMark[] = [];
   private ghostsOn = storedGhosts();
   private time = 0;
   private day = -1;
@@ -157,7 +158,9 @@ export class Timeline {
 
   /** The producers whose ghosts are on, in display order. */
   enabledGhosts(): string[] {
-    return this.producers.filter((p) => this.ghostsOn.has(p));
+    return this.producers
+      .map((m) => m.producer)
+      .filter((p) => this.ghostsOn.has(p));
   }
 
   /** Show `data`, starting at its first moment; null hides the timeline. */
@@ -195,7 +198,7 @@ export class Timeline {
   }
 
   /** Build a ghost toggle per producer. */
-  setProducers(producers: string[]): void {
+  setProducers(producers: ProducerMark[]): void {
     this.producers = producers;
     this.draw();
   }
@@ -226,11 +229,6 @@ export class Timeline {
       this.placeCursor();
     }
     this.onChange?.(this.time);
-  }
-
-  /** Redraw, for a theme change. */
-  redraw(): void {
-    this.draw();
   }
 
   private seekDay(index: number): void {
@@ -369,17 +367,16 @@ export class Timeline {
       )
       .join('');
 
-    const recorded = this.producers.filter((p) => !isBaseline(p));
     const toggles = this.producers.length
       ? `<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <span class="opacity-70">${t('slider.ghosts')}</span>
           ${this.producers
             .map(
               (
-                p
+                m
               ) => `<label class="flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
-                <input type="checkbox" class="toggle toggle-xs" data-ghost="${escapeHtml(p)}" ${this.ghostsOn.has(p) ? 'checked' : ''} />
-                ${ring(producerColor(p, recorded), isBaseline(p))}${escapeHtml(p)}</label>`
+                <input type="checkbox" class="toggle toggle-xs" data-ghost="${escapeHtml(m.producer)}" ${this.ghostsOn.has(m.producer) ? 'checked' : ''} />
+                ${ring(m)}${escapeHtml(m.label)}</label>`
             )
             .join('')}
         </div>`

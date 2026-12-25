@@ -4,7 +4,8 @@
  *
  * Trips and their visits are objects (one per scheduled stop). Predictions
  * and vehicle fixes, which outnumber them 10 to 1, are typed-array tables
- * reached through per-visit and per-trip offsets.
+ * reached through per-visit and per-trip offsets. Each producer has a table of
+ * its own, so one can be added to or dropped from a built dataset.
  */
 
 import { Grow, Interner } from './columns';
@@ -37,19 +38,10 @@ export interface Trip {
   visits: Visit[];
 }
 
-/** One trip's fix, as `gpsSeries` reads it. */
-export interface Fix {
-  t: number;
-  lat: number;
-  lon: number;
-  /** vehicle_id, or '' when absent. */
-  vehicle: string;
-}
-
-/** Prediction rows; a missing time is NaN. */
+/** One producer's prediction rows; a missing time is NaN. */
 export interface PredictionTable {
-  /** Index into `Dataset.producers`. */
-  producer: Uint16Array;
+  /** Rows of visit number `g`, by time, are `start[g]` to `start[g + 1]`. */
+  start: Uint32Array;
   ts: Float64Array;
   arr: Float64Array;
   dep: Float64Array;
@@ -78,56 +70,20 @@ export interface Dataset {
   tripIndex: Map<string, number>;
   /** Visit `v` of trip `n` is visit number `visitStart[n] + v`. */
   visitStart: Uint32Array;
-  /**
-   * Prediction rows of visit number `g` are `predStart[g]` to
-   * `predStart[g + 1]`, by producer, then by prediction_timestamp.
-   */
-  predStart: Uint32Array;
-  predictions: PredictionTable;
+  /** By producer. */
+  predictions: Map<string, PredictionTable>;
   fixes: FixTable;
   /** Fixes of trip `n`, by time: `fixByTrip[fixStart[n]..fixStart[n + 1]]`. */
   fixStart: Uint32Array;
   fixByTrip: Uint32Array;
   /** Numbers of the trips with fixes, in the order their first fix was read. */
   fixTrips: Uint32Array;
-  producers: string[];
-  /** Prediction rows whose trip or stop could not be resolved. */
+  /** The producers of the packages' own `stop_time_predictions`, by name. */
+  recorded: string[];
+  /** Package rows whose trip or stop could not be resolved. */
   unresolvedPredictions: number;
-}
-
-/** Rows `[start, end)` of `producer` among visit number `g`'s predictions. */
-export function producerRows(
-  data: Dataset,
-  g: number,
-  producer: number
-): [number, number] {
-  const p = data.predictions.producer;
-  let i = data.predStart[g];
-  const end = data.predStart[g + 1];
-  while (i < end && p[i] !== producer) {
-    i++;
-  }
-  let j = i;
-  while (j < end && p[j] === producer) {
-    j++;
-  }
-  return [i, j];
-}
-
-/** A trip's fixes by time, as objects. */
-export function tripFixes(data: Dataset, n: number): Fix[] {
-  const f = data.fixes;
-  const out: Fix[] = [];
-  for (let k = data.fixStart[n]; k < data.fixStart[n + 1]; k++) {
-    const i = data.fixByTrip[k];
-    out.push({
-      t: f.t[i],
-      lat: f.lat[i],
-      lon: f.lon[i],
-      vehicle: f.strings[f.vehicle[i]],
-    });
-  }
-  return out;
+  /** Scheduled trips by service date and trip_id_performed. */
+  performed: Map<string, PerformedTrip>;
 }
 
 /** Epoch seconds from an ISO 8601 timestamp, or null when empty. */
@@ -151,7 +107,7 @@ export function tripKey(serviceDate: string, tripId: string): string {
   return `${serviceDate}|${tripId}`;
 }
 
-interface PerformedTrip {
+export interface PerformedTrip {
   tripId: string;
   routeId: string;
 }
@@ -198,6 +154,127 @@ function visitIndex(visits: Visit[], seq: number): number {
   return -1;
 }
 
+/** Unsorted prediction rows of one producer. */
+class PredictionRows {
+  /** Trip key id, in the builder's `Interner`. */
+  readonly key = new Grow(Int32Array);
+  readonly seq = new Grow(Int32Array);
+  readonly ts = new Grow(Float64Array);
+  readonly arr = new Grow(Float64Array);
+  readonly dep = new Grow(Float64Array);
+}
+
+/** The part of a dataset that says which visit a prediction row is for. */
+type VisitNumbers = Pick<Dataset, 'tripList' | 'tripIndex' | 'visitStart'>;
+
+/** Collects `stop_time_predictions` rows and sorts them into tables. */
+export class PredictionBuilder {
+  private keys = new Interner();
+  private byProducer = new Map<string, PredictionRows>();
+  unresolved = 0;
+
+  constructor(private performed: Map<string, PerformedTrip>) {}
+
+  /** `producer` names the rows, whatever their own column says. */
+  add(rows: Row[], producer?: string): void {
+    for (const r of rows) {
+      const tripId = scheduledTripId(r, this.performed);
+      const seq = int(r.scheduled_stop_sequence);
+      const ts = epoch(r.prediction_timestamp);
+      if (!tripId || seq === null || ts === null) {
+        this.unresolved++;
+        continue;
+      }
+      const name = producer ?? (r.producer || 'unknown');
+      let into = this.byProducer.get(name);
+      if (!into) {
+        into = new PredictionRows();
+        // A parsed value is a slice that would keep its whole chunk alive.
+        this.byProducer.set((' ' + name).slice(1), into);
+      }
+      into.key.push(this.keys.id(tripKey(r.service_date ?? '', tripId)));
+      into.seq.push(seq);
+      into.ts.push(ts);
+      into.arr.push(epoch(r.predicted_arrival_time) ?? NaN);
+      into.dep.push(epoch(r.predicted_departure_time) ?? NaN);
+    }
+  }
+
+  /** A table per producer, by name; the rows collected are dropped. */
+  finish(visits: VisitNumbers): Map<string, PredictionTable> {
+    const tripOfKey = Int32Array.from(
+      this.keys.strs,
+      (k) => visits.tripIndex.get(k) ?? -1
+    );
+    const out = new Map<string, PredictionTable>();
+    for (const name of [...this.byProducer.keys()].sort()) {
+      const rows = this.byProducer.get(name)!;
+      this.byProducer.delete(name);
+      out.set(name, predictionTable(name, rows, tripOfKey, visits));
+    }
+    return out;
+  }
+}
+
+/** Bucket rows by visit number, dropping those for visits not in the dataset. */
+function predictionTable(
+  name: string,
+  rows: PredictionRows,
+  tripOfKey: Int32Array,
+  { tripList, visitStart }: VisitNumbers
+): PredictionTable {
+  const visits = visitStart[tripList.length];
+  const keyCol = rows.key.take();
+  const seqCol = rows.seq.take();
+  const n = keyCol.length;
+  const visitOf = new Int32Array(n);
+  const start = new Uint32Array(visits + 1);
+  for (let i = 0; i < n; i++) {
+    const t = tripOfKey[keyCol[i]];
+    const v = t < 0 ? -1 : visitIndex(tripList[t].visits, seqCol[i]);
+    const g = v < 0 ? -1 : visitStart[t] + v;
+    visitOf[i] = g;
+    if (g >= 0) {
+      start[g + 1]++;
+    }
+  }
+  for (let g = 0; g < visits; g++) {
+    start[g + 1] += start[g];
+  }
+  const kept = start[visits];
+  const order = new Uint32Array(kept);
+  const fill = start.slice(0, visits);
+  for (let i = 0; i < n; i++) {
+    const g = visitOf[i];
+    if (g >= 0) {
+      order[fill[g]++] = i;
+    }
+  }
+  const tsCol = rows.ts.take();
+  // Within a visit: by time, then read order.
+  for (let g = 0; g < visits; g++) {
+    if (start[g + 1] - start[g] > 1) {
+      order
+        .subarray(start[g], start[g + 1])
+        .sort((x, y) => tsCol[x] - tsCol[y] || x - y);
+    }
+  }
+  const pick = (col: Float64Array) => {
+    const out = new Float64Array(kept);
+    for (let k = 0; k < kept; k++) {
+      out[k] = col[order[k]];
+    }
+    return out;
+  };
+  console.log(`[Dataset] ${name}: ${kept} of ${n} predictions on a visit`);
+  return {
+    start,
+    ts: pick(tsCol),
+    arr: pick(rows.arr.take()),
+    dep: pick(rows.dep.take()),
+  };
+}
+
 /**
  * Builds a dataset one package at a time, so a package's rows can be dropped
  * as soon as they are folded in. Each package is fed table by table in
@@ -205,19 +282,11 @@ function visitIndex(visits: Visit[], seq: number): number {
  */
 export class DatasetBuilder {
   private trips = new Map<string, Trip>();
-  /** Trip keys, shared by predictions and fixes. */
   private keys = new Interner();
   /** Every other string the dataset keeps. */
   private strings = new Interner();
-  private producerIds = new Interner();
-  private unresolvedPredictions = 0;
-
-  private predKey = new Grow(Int32Array);
-  private predSeq = new Grow(Int32Array);
-  private predProducer = new Grow(Int32Array);
-  private predTs = new Grow(Float64Array);
-  private predArr = new Grow(Float64Array);
-  private predDep = new Grow(Float64Array);
+  private performed = new Map<string, PerformedTrip>();
+  private predictions = new PredictionBuilder(this.performed);
 
   private fixT = new Grow(Float64Array);
   private fixLat = new Grow(Float64Array);
@@ -231,7 +300,6 @@ export class DatasetBuilder {
   private fixKey = new Grow(Int32Array);
 
   // State of the package being fed.
-  private performed = new Map<string, PerformedTrip>();
   private pkgTrips = new Map<string, Trip>();
   private seen = new Set<string>();
 
@@ -245,7 +313,6 @@ export class DatasetBuilder {
   }
 
   beginPackage(): void {
-    this.performed = new Map();
     this.pkgTrips = new Map();
     this.seen = new Set();
   }
@@ -257,7 +324,7 @@ export class DatasetBuilder {
       case 'stop_visits':
         return this.stopVisits(rows);
       case 'stop_time_predictions':
-        return this.stopTimePredictions(rows);
+        return this.predictions.add(rows);
       case 'vehicle_locations':
         return this.vehicleLocations(rows);
     }
@@ -270,7 +337,6 @@ export class DatasetBuilder {
         this.trips.set(trip.key, trip);
       }
     }
-    this.performed = new Map();
     this.pkgTrips = new Map();
     this.seen = new Set();
   }
@@ -279,7 +345,8 @@ export class DatasetBuilder {
   private tripsPerformed(rows: Row[]): void {
     for (const r of rows) {
       const performed = r.trip_id_performed ?? '';
-      this.performed.set(tripKey(r.service_date ?? '', performed), {
+      const key = this.keys.id(tripKey(r.service_date ?? '', performed));
+      this.performed.set(this.keys.strs[key], {
         tripId: this.str(r.trip_id_scheduled || performed),
         routeId: this.str(r.route_id ?? ''),
       });
@@ -330,24 +397,6 @@ export class DatasetBuilder {
     });
   }
 
-  private stopTimePredictions(rows: Row[]): void {
-    for (const r of rows) {
-      const tripId = scheduledTripId(r, this.performed);
-      const seq = int(r.scheduled_stop_sequence);
-      const ts = epoch(r.prediction_timestamp);
-      if (!tripId || seq === null || ts === null) {
-        this.unresolvedPredictions++;
-        continue;
-      }
-      this.predKey.push(this.keys.id(tripKey(r.service_date ?? '', tripId)));
-      this.predSeq.push(seq);
-      this.predProducer.push(this.producerIds.id(r.producer || 'unknown'));
-      this.predTs.push(ts);
-      this.predArr.push(epoch(r.predicted_arrival_time) ?? NaN);
-      this.predDep.push(epoch(r.predicted_departure_time) ?? NaN);
-    }
-  }
-
   private vehicleLocations(rows: Row[]): void {
     for (const r of rows) {
       const t = epoch(r.event_timestamp);
@@ -385,76 +434,13 @@ export class DatasetBuilder {
       tripOfKey[this.keys.lookup(trip.key)] = n;
       visitStart[n + 1] = visitStart[n] + trip.visits.length;
     });
-    const visits = visitStart[trips.length];
-
-    // Producers sorted by name; rows refer to them by sorted index.
-    const names = this.producerIds.strs;
-    const producers = [...names].sort();
-    const producerOf = Uint16Array.from(names, (n) => producers.indexOf(n));
-
-    // Bucket prediction rows by visit number, dropping rows for visits the
-    // dataset does not have.
-    const keyCol = this.predKey.take();
-    const seqCol = this.predSeq.take();
-    const n = keyCol.length;
-    const visitOf = new Int32Array(n);
-    const predStart = new Uint32Array(visits + 1);
-    for (let i = 0; i < n; i++) {
-      const t = tripOfKey[keyCol[i]];
-      const v = t < 0 ? -1 : visitIndex(trips[t].visits, seqCol[i]);
-      const g = v < 0 ? -1 : visitStart[t] + v;
-      visitOf[i] = g;
-      if (g >= 0) {
-        predStart[g + 1]++;
-      }
-    }
-    for (let g = 0; g < visits; g++) {
-      predStart[g + 1] += predStart[g];
-    }
-    const kept = predStart[visits];
-    const order = new Uint32Array(kept);
-    const fill = predStart.slice(0, visits);
-    for (let i = 0; i < n; i++) {
-      const g = visitOf[i];
-      if (g >= 0) {
-        order[fill[g]++] = i;
-      }
-    }
-
-    const prodCol = this.predProducer.take();
-    const tsCol = this.predTs.take();
-    // Within a visit: by producer, then time, then read order.
-    for (let g = 0; g < visits; g++) {
-      const a = predStart[g];
-      const b = predStart[g + 1];
-      if (b - a > 1) {
-        order
-          .subarray(a, b)
-          .sort(
-            (x, y) =>
-              producerOf[prodCol[x]] - producerOf[prodCol[y]] ||
-              tsCol[x] - tsCol[y] ||
-              x - y
-          );
-      }
-    }
-    const arrCol = this.predArr.take();
-    const depCol = this.predDep.take();
-    const predictions: PredictionTable = {
-      producer: new Uint16Array(kept),
-      ts: new Float64Array(kept),
-      arr: new Float64Array(kept),
-      dep: new Float64Array(kept),
-    };
-    for (let k = 0; k < kept; k++) {
-      const i = order[k];
-      predictions.producer[k] = producerOf[prodCol[i]];
-      predictions.ts[k] = tsCol[i];
-      predictions.arr[k] = arrCol[i];
-      predictions.dep[k] = depCol[i];
-    }
+    const predictions = this.predictions.finish({
+      tripList: trips,
+      tripIndex,
+      visitStart,
+    });
     console.log(
-      `[Dataset] ${trips.length} trips, ${visits} visits, ${kept} of ${n} predictions on a visit`
+      `[Dataset] ${trips.length} trips, ${visitStart[trips.length]} visits`
     );
 
     // Fixes by time, ties in read order.
@@ -516,14 +502,14 @@ export class DatasetBuilder {
       tripList: trips,
       tripIndex,
       visitStart,
-      predStart,
       predictions,
       fixes,
       fixStart,
       fixByTrip,
       fixTrips: Uint32Array.from(withFixes),
-      producers,
-      unresolvedPredictions: this.unresolvedPredictions,
+      recorded: [...predictions.keys()],
+      unresolvedPredictions: this.predictions.unresolved,
+      performed: this.performed,
     };
   }
 }

@@ -18,7 +18,8 @@
     "knip": "knip",
     "vuln": "sh scripts/vuln-gate.sh",
     "commit": "cz commit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "serve-archive": "node scripts/serve-archive.mjs"
   },
   "keywords": [
     "gtfs",

@@ -6,8 +6,27 @@ GTFS Realtime stop time predictions are.
 Pick a feed and dates from the [TIDES](https://github.com/TIDES-transit/TIDES)
 data packages published by
 [gtfs-zone-rt-archive](https://github.com/gtfs-zone/gtfs-zone-rt-archive).
-Each producer's `stop_time_predictions` are compared with the actual times in
-`stop_visits`, next to a simple baseline prediction computed in the browser.
+Each recorded producer's `stop_time_predictions` are compared with the actual
+times in `stop_visits`.
+
+Pick the producers to compare in the panel. Next to the recorded ones it lists
+the prediction methods the archive has replayed over the same days, described
+and credited from the archive's
+[`methods.json`](https://github.com/gtfs-zone/gtfs-zone-rt-delay-estimator/blob/main/docs/methods-json.md).
+The app knows no method by name, so a new one needs no change here.
+
+## Trying a method before it is published
+
+`gtfs-zone-rt-replay --out <dir>` from
+[gtfs-zone-rt-delay-estimator](https://github.com/gtfs-zone/gtfs-zone-rt-delay-estimator)
+writes the archive's layout. Serve it to a dev server:
+
+```bash
+pnpm serve-archive <dir>
+VITE_ARCHIVE_BASE=http://localhost:8091 pnpm dev
+```
+
+Built versions ignore `VITE_ARCHIVE_BASE`.
 
 ## License
 

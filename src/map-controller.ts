@@ -4,6 +4,7 @@ import type { VehiclePosition } from 'gtfs-zone-web-common/gtfs/rt-types';
 import type { MapFocusTarget } from 'gtfs-zone-web-common/map/layer-manager';
 import { RtMapController } from 'gtfs-zone-web-common/map/rt-map-controller';
 import { CONFIG } from './config';
+import { DASHES } from './modules/producer-colors';
 
 /** What the map highlights and the panel is narrowed to. */
 export type MapFocus =
@@ -28,8 +29,8 @@ export interface GhostMark {
   fromLat: number;
   fromLon: number;
   color: string;
-  /** Baselines get a dashed ring. */
-  dashed: boolean;
+  /** Index into the producer dash patterns; 0 is solid. */
+  dash: number;
 }
 
 /** The shared vehicle layer the ghost layers sit below. */
@@ -45,8 +46,8 @@ const EMPTY: GeoJSON.FeatureCollection = {
   features: [],
 };
 
-/** A hollow ring in `color`, dashed or solid, as image data at 2x. */
-function ringImage(color: string, dashed: boolean): ImageData {
+/** A hollow ring in `color` and dash pattern `dash`, as image data at 2x. */
+function ringImage(color: string, dash: number): ImageData {
   const size = RING_PX * 2;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -59,7 +60,7 @@ function ringImage(color: string, dashed: boolean): ImageData {
   ctx.stroke();
   ctx.lineWidth = 3;
   ctx.strokeStyle = color;
-  ctx.setLineDash(dashed ? [5, 4] : []);
+  ctx.setLineDash(DASHES[dash]);
   ctx.stroke();
   return ctx.getImageData(0, 0, size, size);
 }
@@ -138,7 +139,7 @@ export class MapController extends RtMapController<
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [m.lon, m.lat] },
         properties: {
-          image: `${GHOST_IMAGE}${m.color}|${m.dashed ? 1 : 0}`,
+          image: `${GHOST_IMAGE}${m.color}|${m.dash}`,
         },
       });
     }
@@ -196,8 +197,8 @@ export class MapController extends RtMapController<
     if (!id.startsWith(GHOST_IMAGE) || this.map.hasImage(id)) {
       return;
     }
-    const [, color, dashed] = id.split('|');
-    this.map.addImage(id, ringImage(color, dashed === '1'), {
+    const [, color, dash] = id.split('|');
+    this.map.addImage(id, ringImage(color, Number(dash)), {
       pixelRatio: 2,
     });
   }

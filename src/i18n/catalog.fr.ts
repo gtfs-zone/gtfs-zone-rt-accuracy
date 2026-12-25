@@ -35,10 +35,31 @@ export const fr: Translation<typeof en> = {
   'load.gtfsProgress': 'Chargement de l’instantané GTFS - {file} {bytes}',
   'load.gtfsIndexing': 'Indexation de l’instantané GTFS',
   'load.gtfsFailed':
-    'Pas d’instantané GTFS : {reason}. La référence gps est ignorée.',
+    'Pas d’instantané GTFS : {reason}. Les noms de lignes, les arrêts et les fantômes manquent.',
   'load.scoring': 'Évaluation des prédictions',
   'load.loaded': '{label} chargé',
   'load.failed': 'Impossible de charger {label} : {reason}',
+  'load.producer': 'Chargement de {producer} {done}/{total}',
+  'load.producerFailed': 'Impossible de charger {producer} : {reason}',
+  'load.producersGone': 'Non disponible pour ces jours : {producers}',
+  'load.bigTitle': 'Charger autant de données ?',
+  'load.big':
+    'Cela représente environ {rows} millions de lignes de prédiction et peut occuper {memory} Go de mémoire. L’onglet risque d’en manquer, surtout sur un téléphone. Moins de jours ou de producteurs en demandent moins.',
+  'load.bigConfirm': 'Charger quand même',
+  'load.index': 'Lecture de l’index de l’archive',
+  'load.noDays':
+    'L’archive n’a aucun jour pour {label}. Choisissez-en d’autres avec Charger.',
+  'load.dayFileFailed': '{file} du {date} ({reason})',
+  'load.fileFailed': '{file} ({reason})',
+  'load.retrying': 'nouvel essai de {file} (essai {attempt})',
+  'load.retry': 'Réessayer',
+  'load.problem.network': 'la connexion a échoué',
+  'load.problem.stalled': 'il a cessé d’arriver',
+  'load.problem.http': 'le serveur a répondu par l’erreur {status}',
+  'load.problem.missing': 'il n’est pas dans l’archive',
+  'load.problem.incomplete': 'il est arrivé incomplet',
+  'load.problem.changed': 'il a été remplacé pendant la lecture',
+  'load.scoringFailed': 'Impossible d’évaluer les prédictions : {reason}',
   'load.feedDays': '{producer}, {n} jours, dernier {last}',
   'load.dates': 'Dates',
   'load.full': 'Entièrement enregistré',
@@ -59,12 +80,27 @@ export const fr: Translation<typeof en> = {
   'crumb.vehicle': 'Véhicule',
   'crumb.vehicleTrip': '{vehicle}, course {trip}',
 
+  'producers.title': 'Producteurs comparés : {n} sur {total}',
+  'producers.recorded': 'enregistré',
+  'producers.days_one': '{n} jour sur {count}',
+  'producers.days_other': '{n} jours sur {count}',
+  'producers.noDays': 'Aucune prédiction pour les jours chargés',
+  'producers.mixed': 'versions antérieures',
+  'producers.oldBuild_one':
+    'ancienne v{version} avec les paramètres {hash} sur {count} jour',
+  'producers.oldBuild_other':
+    'ancienne v{version} avec les paramètres {hash} sur {count} jours',
+  'producers.build_one':
+    'v{version} avec les paramètres {hash} sur {count} jour',
+  'producers.build_other':
+    'v{version} avec les paramètres {hash} sur {count} jours',
+  'producers.about': 'À propos des méthodes',
+
   'report.summary':
-    '{trips} courses, {visits} passages évalués, {samples} échantillons.',
+    '{trips} courses, {visits} passages avec une heure réelle, {samples} échantillons.',
   'report.unresolved':
     '{n} lignes de prédiction n’ont pu être associées à une course et un arrêt planifiés.',
-  'report.noSamples':
-    'Aucun passage n’a à la fois une prédiction et une heure réelle : rien à évaluer.',
+  'report.noSamples': 'Aucun passage n’a d’heure réelle : rien à évaluer.',
   'report.metric': 'Mesure',
   'report.overall': 'Ensemble',
   'report.byHorizon': 'Par horizon (minutes avant l’heure réelle)',
@@ -74,10 +110,25 @@ export const fr: Translation<typeof en> = {
   'report.byHour': 'Par heure locale ({zone})',
   'report.gap': 'Interruption de {from} à {to} ({minutes} min)',
   'report.producer': 'Producteur',
+  'report.covered':
+    'Les erreurs reposent sur les {n} échantillons ({share} %) avec une prédiction.',
+  'report.shared':
+    'Les erreurs reposent sur les {n} échantillons ({share} %) que les {producers} producteurs couvrent tous.',
+  'report.limiting':
+    '{producer} limite le plus ce nombre : {n} de plus compteraient sans lui.',
+  'report.fewest': '{producer} couvre le moins d’échantillons.',
+  'report.mixed':
+    '{producer} n’a pas été rejoué avec sa version actuelle tous les jours : {builds}. Des jours de versions différentes ne sont pas comparables.',
+  'report.arrivalsByDeparture':
+    '{producer} : {n} échantillons comparent une arrivée à un départ prédit, faute d’arrivée prédite.',
+  'report.departuresByArrival':
+    '{producer} : {n} échantillons comparent un départ à une arrivée prédite, faute de départ prédit.',
+  'report.noProducers':
+    'Choisissez au moins un producteur pour voir les scores.',
+  'report.noGtfs':
+    'Les noms de lignes, les arrêts et les fantômes nécessitent l’instantané GTFS, qui n’a pas pu être chargé.',
   'report.method':
-    'Chaque passage est échantillonné chaque minute, de sa première prédiction à son heure réelle. Les erreurs sont prédit moins réel, en minutes ; un biais positif signifie en retard. Un échantillon ne compte que si chaque producteur avait une prédiction ; la couverture est la part des échantillons où il en avait une.',
-  'report.noGps':
-    'La référence gps nécessite l’instantané GTFS, qui n’a pas pu être chargé.',
+    'Chaque passage est échantillonné chaque minute pendant les 3 heures avant son heure réelle. Les erreurs sont prédit moins réel, en minutes ; un biais positif signifie en retard. Un échantillon ne compte pour les erreurs que si chaque producteur comparé avait une prédiction. La couverture est la part de tous les échantillons où un producteur en avait une : s’il ne prédit qu’une heure à l’avance, il en couvre environ un tiers.',
 
   'metric.mae': 'EAM',
   'metric.median': 'Médiane',
@@ -89,8 +140,8 @@ export const fr: Translation<typeof en> = {
   'metric.medianLong': 'Erreur absolue médiane (min)',
   'metric.p90Long': '90e centile de l’erreur absolue (min)',
   'metric.biasLong': 'Erreur signée moyenne (min, + = en retard)',
-  'metric.coverageLong': 'Part des échantillons avec une prédiction',
-  'metric.nLong': 'Échantillons évalués en face à face',
+  'metric.coverageLong': 'Part de tous les échantillons avec une prédiction',
+  'metric.nLong': 'Échantillons sur lesquels reposent les erreurs',
 
   'help.welcome.label': 'Bienvenue',
   'help.welcome.title': 'Bienvenue sur accuracy.rt.gtfs.zone',
@@ -102,48 +153,39 @@ export const fr: Translation<typeof en> = {
   'help.welcome.score': 'Lire les scores',
   'help.welcome.scoreText':
     'Chaque producteur est comparé aux heures réelles par horizon, ligne, date et heure.',
-  'help.welcome.baselines': 'Comparer aux références',
-  'help.welcome.baselinesText':
-    'schedule, last-stop et gps sont des prédictions simples calculées dans votre navigateur. Un bon flux fait mieux.',
+  'help.welcome.methods': 'Comparer à d’autres méthodes',
+  'help.welcome.methodsText':
+    'Choisissez les méthodes de prédiction à placer à côté des prédictions enregistrées. Chacune dit comment elle fonctionne et d’où vient son idée.',
   'help.welcome.replay': 'Rejouer la journée',
   'help.welcome.replayText':
     'Faites glisser sur la frise du panneau pour voir où étaient les véhicules.',
   'help.welcome.start': 'Commencer !',
 
-  'help.baselines.label': 'Références',
-  'help.baselines.title': 'Comment les références prédisent',
-  'help.baselines.schedule':
-    'schedule : l’heure planifiée, comme si le véhicule était toujours à l’heure.',
-  'help.baselines.lastStop':
-    'last-stop : le retard au dernier arrêt quitté par le véhicule, reporté sur tous les arrêts suivants. Avant le départ, le retard déjà pris par le départ.',
-  'help.baselines.gps':
-    'gps : la dernière position du véhicule, vieille de 5 minutes au plus, placée sur la ligne passant par les arrêts de la course, dans une fenêtre autour de l’horaire (voir La fenêtre gps). Son retard est l’heure de la position moins l’heure prévue à ce point.',
-  'help.baselines.floor':
-    'Aucune référence ne prédit une heure antérieure à l’heure de l’échantillon.',
-
-  'help.gpsWindow.label': 'La fenêtre gps',
-  'help.gpsWindow.title': 'La fenêtre gps',
-  'help.gpsWindow.why':
-    'Une position seule ne dit pas à quelle partie d’une course elle appartient : une boucle ou une ligne aller-retour passe deux fois par la même rue. La référence gps ne cherche le véhicule que là où l’horaire le permet à l’heure de la position.',
-  'help.gpsWindow.window':
-    'La fenêtre va de l’endroit où l’horaire plaçait le véhicule 60 minutes avant la position (jusqu’à 60 min de retard) à celui où il le place 10 minutes après (jusqu’à 10 min d’avance).',
-  'help.gpsWindow.edges':
-    'La position est placée au point le plus proche de la ligne de la course dans la fenêtre. Un véhicule plus éloigné que la fenêtre ne le permet est placé à son bord.',
-  'help.gpsWindow.delay':
-    'Le retard est l’heure de la position moins l’heure prévue à ce point, interpolée entre les arrêts.',
-  'help.gpsWindow.origin':
-    'À moins de 50 m du premier arrêt, la course compte comme pas encore partie : le retard est celui que son départ a déjà, jamais négatif.',
-  'help.gpsWindow.age':
-    'Seule la dernière position compte, et seulement tant qu’elle a au plus 5 minutes.',
-  'help.gpsWindow.scheduled': 'horaire maintenant',
-  'help.gpsWindow.fix': 'position',
-  'help.gpsWindow.late': '60 min de retard',
-  'help.gpsWindow.early': '10 min d’avance',
+  'methods.label': 'Méthodes',
+  'methods.title': 'Méthodes de prédiction',
+  'methods.intro':
+    'gtfs.zone rejoue ces méthodes sur les jours enregistrés, en ne donnant à chacune que ce qui était connu à ce moment-là. Choisissez-les dans le panneau pour les comparer aux prédictions enregistrées.',
+  'methods.caveat':
+    'Les heures réelles viennent des mêmes positions de véhicules que lisent ces méthodes, alors qu’une agence peut prédire à partir d’autres données. Cela peut avantager ces méthodes juste avant un arrêt.',
+  'methods.none': 'Aucune méthode rejouée n’est publiée.',
+  'methods.unsupported':
+    'La liste des méthodes est au format {version}, que cette version de l’application ne sait pas lire : aucune méthode n’est donc proposée.',
+  'methods.failed': 'Impossible de lire la liste des méthodes : {reason}',
+  'methods.needs': 'Utilise : {needs}',
+  'methods.need.schedule': 'l’horaire',
+  'methods.need.fixes': 'les positions du véhicule',
+  'methods.need.recent': 'les autres véhicules plus tôt ce jour-là',
+  'methods.need.history': 'les jours précédents',
+  'methods.params': 'Paramètres',
+  'methods.off': 'désactivé',
+  'methods.yes': 'oui',
+  'methods.no': 'non',
+  'methods.credits': 'Crédits',
 
   'help.ghosts.label': 'Fantômes',
   'help.ghosts.title': 'Véhicules fantômes',
   'help.ghosts.text':
-    'Activez un producteur dans la frise pour dessiner un fantôme pour chaque véhicule : un anneau là où le retard que ce producteur donne au prochain arrêt place le véhicule sur la ligne passant par les arrêts de la course. Une ligne pointillée le relie au vrai véhicule. Les références ont des anneaux pointillés.',
+    'Activez un producteur dans la frise pour dessiner un fantôme pour chaque véhicule : un anneau là où le retard que ce producteur donne au prochain arrêt place le véhicule sur la ligne passant par les arrêts de la course. Une ligne pointillée le relie au vrai véhicule.',
   'help.ghosts.filter':
     'Cliquez sur une ligne, un arrêt ou un véhicule pour y restreindre les scores et les fantômes. Cliquez sur une zone vide de la carte pour tout afficher à nouveau.',
 

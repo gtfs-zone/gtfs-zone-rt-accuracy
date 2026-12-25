@@ -6,10 +6,7 @@ import {
   syncAutoZoomControl,
   wireAutoZoomControl,
 } from 'gtfs-zone-web-common/map/auto-zoom';
-import type {
-  GTFSScheduled,
-  LoadHooks,
-} from 'gtfs-zone-web-common/gtfs/scheduled';
+import type { GTFSScheduled } from 'gtfs-zone-web-common/gtfs/scheduled';
 import {
   ParseCache,
   type CachedLoad,
@@ -45,6 +42,8 @@ import {
   renderDockIcons,
   renderNavbarActions,
 } from 'gtfs-zone-web-common/ui/navbar-actions';
+import { archiveUrl } from './archive-base';
+import { FileError, RETRY } from './archive-file';
 import { CONFIG } from './config';
 import { t } from './i18n/messages';
 import {
@@ -57,6 +56,7 @@ import type { Report, ScoreFilter } from './metrics/score';
 import {
   datesInRange,
   fetchArchiveIndex,
+  forgetArchiveIndex,
   type ArchiveIndex,
 } from './modules/archive-index';
 import {
@@ -65,13 +65,37 @@ import {
   writeHash,
   type ArchiveSelection,
 } from './modules/hash-state';
-import { HELP_PAGES } from './modules/help-pages';
+import { helpPages } from './modules/help-pages';
+import {
+  FailureNotices,
+  failureText,
+  problemText,
+  retryText,
+} from './modules/load-failure';
 import { showLoadStep, sortedDates } from './modules/load-step';
+import { confirmRows } from './modules/size-warning';
 import { isMetric, type Metric } from './modules/metrics-format';
 import { resizeHorizonChart } from './modules/horizon-chart';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
-import { isBaseline, producerColor } from './modules/producer-colors';
-import { ReportView, type ReportViewState } from './modules/report-view';
+import { fetchManifest, type ManifestResult } from './modules/methods-manifest';
+import { manifestNote } from './modules/methods-page';
+import {
+  ProducerSlots,
+  slotStyle,
+  type ProducerMark,
+} from './modules/producer-colors';
+import {
+  hasOldBuilds,
+  recordedOption,
+  variantOptions,
+  type ProducerOption,
+} from './modules/producer-options';
+import { buildsText, ProducerPicker } from './modules/producer-picker';
+import {
+  renderStatus,
+  ReportView,
+  type ReportViewState,
+} from './modules/report-view';
 import { buildSearchGroups } from './modules/search-entries';
 import { Timeline } from './modules/timeline';
 import type {
@@ -120,7 +144,14 @@ const bottomSheet = new BottomSheetController(
 );
 bottomSheet.onSnapChange((covered) => mapCtrl.setBottomPadding(covered));
 
-setHelpPages(HELP_PAGES, HELP_GROUP_ORDER);
+let manifest: ManifestResult | null = null;
+void fetchManifest().then((result) => {
+  manifest = result;
+});
+setHelpPages(
+  helpPages(() => manifest),
+  HELP_GROUP_ORDER
+);
 setHelpRuntimeData({ version: __APP_VERSION__, shortcuts: [] });
 document.getElementById('app-version')!.textContent = __APP_VERSION__;
 document
@@ -132,14 +163,17 @@ document
 const panel = document.getElementById('panel-content')!;
 panel.innerHTML = `<div class="flex flex-col gap-4">
   <div id="report-head"></div>
+  <div id="failures" class="empty:hidden"></div>
+  <div id="producers"></div>
   <div id="timeline"></div>
   <div id="report-body"></div>
 </div>`;
 const reportBody = document.getElementById('report-body')!;
+const failures = new FailureNotices(document.getElementById('failures')!);
 const reportView = new ReportView(
   document.getElementById('report-head')!,
   reportBody,
-  (focus) => hashFor(selection, focus) || '#'
+  (focus) => hashFor(selection, focus, hashProducers()) || '#'
 );
 
 function storedMetric(): Metric {
@@ -158,7 +192,7 @@ function render(patch: Partial<ReportViewState>): void {
   if (!view) {
     return;
   }
-  view = { ...view, ...patch };
+  view = { ...view, ...patch, marks: marks(), mixed: mixedVersions() };
   reportView.render(view);
 }
 
@@ -178,7 +212,7 @@ themeController.onThemeChange(() => {
   mapCtrl.refreshAccentColor();
   // Series colors have their own light and dark steps.
   render({});
-  timeline.redraw();
+  renderProducers();
   drawGhosts();
 });
 new ResizeObserver(() => {
@@ -190,6 +224,7 @@ new ResizeObserver(() => {
 
 function renderEmpty(): void {
   document.getElementById('report-head')!.innerHTML = '';
+  picker.render(null);
   timeline.setData(null);
   reportBody.innerHTML = `
     <section class="space-y-3 text-sm">
@@ -235,11 +270,13 @@ let worker: Worker | null = null;
 
 let nextRequestId = 0;
 
+type Progress = Extract<ResponseBody, { type: 'progress' }>;
+
 /** Runs one request; resolves with its first response that is not progress. */
 function call(
   w: Worker,
   req: RequestBody,
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (progress: Progress) => void
 ): Promise<Exclude<ResponseBody, { type: 'progress' | 'error' }>> {
   const id = ++nextRequestId;
   return new Promise((resolve, reject) => {
@@ -253,12 +290,17 @@ function call(
         return;
       }
       if (msg.type === 'progress') {
-        onProgress?.(msg.done, msg.total);
+        onProgress?.(msg);
         return;
       }
       done();
       if (msg.type === 'error') {
-        reject(new Error(msg.message));
+        const { file } = msg;
+        reject(
+          file
+            ? new FileError(file.path, file.problem, file.status)
+            : new Error(msg.message)
+        );
       } else {
         resolve(msg);
       }
@@ -312,34 +354,257 @@ function select(focus: MapFocus): void {
 
 async function applyFilter(focus: MapFocus): Promise<void> {
   filter = focus;
-  writeHash(selection, focus);
+  writeHash(selection, focus, hashProducers());
   requestFrame();
+  render({ filter });
+  // The end of a sync scores for the filter of that moment.
+  if (!syncing) {
+    await rescore();
+  }
+}
+
+/** Score the ticked producers for the current filter. */
+async function rescore(): Promise<void> {
   const seq = ++scoreSeq;
-  const narrowed = scoreFilter(focus);
-  if (!fullReport || !worker) {
-    render({ filter });
+  const w = ready;
+  if (!w) {
     return;
   }
-  if (!narrowed) {
-    render({ filter, report: fullReport, status: null });
+  const narrowed = scoreFilter(filter);
+  if (!narrowed && fullReport) {
+    render({ report: fullReport, status: null });
     return;
   }
-  render({ filter, status: t('load.scoring') });
+  failures.clear('score');
+  render({ status: t('load.scoring') });
   try {
-    const scored = await call(worker, {
+    const scored = await call(w, {
       type: 'score',
+      producers: ticked,
       timeZone: view?.timeZone ?? 'UTC',
       filter: narrowed,
     });
     if (seq === scoreSeq && scored.type === 'report') {
+      if (!narrowed) {
+        fullReport = scored.report;
+      }
       render({ report: scored.report, status: null });
     }
   } catch (err) {
     if (seq === scoreSeq) {
       render({ status: null });
-      notify.error(String((err as Error).message ?? err));
+      failures.show(
+        'score',
+        t('load.scoringFailed', { reason: problemText(err) }),
+        () => void rescore()
+      );
     }
   }
+}
+
+// ─── Compared producers ───────────────────────────────────────────────────────
+
+const picker = new ProducerPicker(document.getElementById('producers')!);
+const slots = new ProducerSlots();
+/** What the loaded range can be scored for, in display order. */
+let options: ProducerOption[] = [];
+/** The producers compared, in display order. */
+let ticked: string[] = [];
+/** The method variants the worker holds. */
+let added = new Set<string>();
+/** Prediction rows of the packages themselves, which are always loaded. */
+let recordedRows = 0;
+/** The most rows the reader agreed to load at once. */
+let agreedRows = 0;
+let rangeDays = 0;
+/** Set while a load or a tick still has files to read before scoring. */
+let syncing = false;
+
+/** Producers to compare in a load, next to all the recorded ones or not. */
+interface Wanted {
+  producers: string[];
+  allRecorded: boolean;
+}
+/** What a running load was asked for, until its producers are known. */
+let wanted: Wanted | null = null;
+
+/** The producers for the URL, or null when they are all the recorded ones. */
+function hashProducers(): string[] | null {
+  if (wanted) {
+    return wanted.allRecorded ? null : wanted.producers;
+  }
+  const recorded = options.filter((o) => o.variant === null);
+  const standard =
+    ticked.length === recorded.length &&
+    recorded.every((o) => ticked.includes(o.producer));
+  // In slot order, so a link gives everyone the same colors.
+  return standard
+    ? null
+    : [...ticked].sort((a, b) => slots.get(a) - slots.get(b));
+}
+
+function tickedOptions(): ProducerOption[] {
+  return options.filter((o) => ticked.includes(o.producer));
+}
+
+function marks(): ProducerMark[] {
+  return tickedOptions().map(({ producer, label }) => ({
+    producer,
+    label,
+    ...slotStyle(slots.get(producer)),
+  }));
+}
+
+function mixedVersions(): ReportViewState['mixed'] {
+  return tickedOptions()
+    .filter(hasOldBuilds)
+    .map((o) => ({ label: o.label, builds: buildsText(o) }));
+}
+
+/** Draws the picker and the ghost toggles. */
+function renderProducers(): void {
+  const shown = marks();
+  timeline.setProducers(shown);
+  if (!options.length) {
+    picker.render(null);
+    return;
+  }
+  picker.render({
+    options,
+    ticked: new Map(shown.map((m) => [m.producer, m])),
+    days: rangeDays,
+    note: manifest && manifestNote(manifest),
+  });
+}
+
+/** Set the compared producers; `order` decides who gets the first free slot. */
+function setTicked(order: string[]): void {
+  slots.assign(order);
+  ticked = options.map((o) => o.producer).filter((p) => order.includes(p));
+  writeHash(selection, filter, hashProducers());
+  renderProducers();
+  render({});
+}
+
+function rowsOf(list: ProducerOption[]): number {
+  return list.reduce((sum, o) => sum + o.rows, 0);
+}
+
+/** Whether `rows` may be loaded, asking the reader when they are many. */
+async function mayLoad(rows: number): Promise<boolean> {
+  if (rows > agreedRows && !(await confirmRows(rows))) {
+    return false;
+  }
+  agreedRows = Math.max(agreedRows, rows);
+  return true;
+}
+
+picker.onToggle = (producer) => void toggleProducer(producer);
+
+async function toggleProducer(producer: string): Promise<void> {
+  const gen = generation;
+  const adding = !ticked.includes(producer);
+  if (adding) {
+    const next = options.filter(
+      (o) => o.producer === producer || ticked.includes(o.producer)
+    );
+    if (!(await mayLoad(recordedRows + rowsOf(next)))) {
+      return;
+    }
+  }
+  if (gen !== generation) {
+    return;
+  }
+  failures.clear(producer);
+  setTicked(
+    adding ? [...ticked, producer] : ticked.filter((p) => p !== producer)
+  );
+  // While a load runs, the sync at its end takes the change along.
+  if (!syncing) {
+    await syncProducers();
+  }
+}
+
+/**
+ * Makes the worker hold the ticked method variants and no others, then scores.
+ * Ticks made meanwhile are taken along.
+ */
+async function syncProducers(): Promise<void> {
+  const w = ready;
+  if (!w || !selection) {
+    return;
+  }
+  const feed = selection.feed;
+  syncing = true;
+  scoreSeq++;
+  for (;;) {
+    const unticked = [...added].filter((p) => !ticked.includes(p));
+    if (unticked.length) {
+      unticked.forEach((p) => added.delete(p));
+      await call(w, { type: 'drop', producers: unticked });
+      if (w !== worker) {
+        return;
+      }
+      continue;
+    }
+    const next = tickedOptions().find(
+      (o) => o.variant !== null && !added.has(o.producer)
+    );
+    if (!next) {
+      break;
+    }
+    const progress = ({ done, total, retry }: Omit<Progress, 'type'>) =>
+      render({
+        status: [
+          t('load.producer', { producer: next.label, done, total }),
+          retry ? retryText(retry.path, retry.attempt) : '',
+        ]
+          .filter(Boolean)
+          .join(' - '),
+      });
+    progress({ done: 0, total: next.dates.length });
+    try {
+      await call(
+        w,
+        {
+          type: 'add',
+          producer: next.producer,
+          variant: next.variant!,
+          packages: next.dates.map((date) => ({
+            feed,
+            date,
+            predictions: next.rowsByDate[date],
+          })),
+        },
+        (p) => {
+          if (w === worker) {
+            progress(p);
+          }
+        }
+      );
+      added.add(next.producer);
+    } catch (err) {
+      if (w !== worker) {
+        return;
+      }
+      failures.show(
+        next.producer,
+        t('load.producerFailed', {
+          producer: next.label,
+          reason: failureText(err),
+        }),
+        () => void toggleProducer(next.producer)
+      );
+      setTicked(ticked.filter((p) => p !== next.producer));
+    }
+    if (w !== worker) {
+      return;
+    }
+  }
+  syncing = false;
+  fullReport = null;
+  requestFrame();
+  await rescore();
 }
 
 let ghosts: Ghost[] = [];
@@ -350,13 +615,12 @@ let ghostBusy = false;
 let ghostAgain = false;
 
 function drawGhosts(): void {
-  const recorded = (fullReport?.producers ?? []).filter((p) => !isBaseline(p));
+  const styles = new Map(marks().map((m) => [m.producer, m]));
   mapCtrl.showGhosts(
-    ghosts.map((g) => ({
-      ...g,
-      color: producerColor(g.producer, recorded),
-      dashed: isBaseline(g.producer),
-    }))
+    ghosts.flatMap((g) => {
+      const style = styles.get(g.producer);
+      return style ? [{ ...g, color: style.color, dash: style.dash }] : [];
+    })
   );
 }
 
@@ -383,7 +647,7 @@ function requestFrame(): void {
   call(w, {
     type: 'frame',
     time: timeline.current,
-    producers: fullReport ? timeline.enabledGhosts() : [],
+    producers: timeline.enabledGhosts(),
     maxAge: CONFIG.FIX_MAX_AGE_S,
     filter: scoreFilter(filter),
   })
@@ -455,10 +719,14 @@ function gtfsProgressText(p: LoadProgress): string {
 
 const parseCache = new ParseCache('accuracy');
 
+/**
+ * The GTFS at `url`, tried a few times. A download that stalls is given up;
+ * parsing is local and may take its time.
+ */
 async function loadGtfs(
   feed: string,
   url: string,
-  hooks: LoadHooks
+  w: Worker
 ): Promise<CachedLoad> {
   // Every trip stays on the main thread for the report; stop_times only as
   // stop lists, for route geometry where the feed has no shapes.
@@ -467,7 +735,46 @@ async function loadGtfs(
     stopTimes: 'patterns',
     skipTables: SKIP_TABLES,
   } as const;
-  return parseCache.load({ url }, { label: feed }, options, hooks);
+  for (let attempt = 1; ; attempt++) {
+    const abort = new AbortController();
+    const superseded = () => abort.abort();
+    gtfsAbort.signal.addEventListener('abort', superseded);
+    let stalled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const watch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        stalled = true;
+        abort.abort();
+      }, RETRY.stallMs);
+    };
+    watch();
+    try {
+      return await parseCache.load({ url }, { label: feed }, options, {
+        signal: abort.signal,
+        onProgress: (p) => {
+          if (p.stage === 'read') {
+            watch();
+          } else {
+            clearTimeout(timer);
+          }
+          if (w === worker) {
+            render({ status: gtfsProgressText(p) });
+          }
+        },
+      });
+    } catch (err) {
+      if (w !== worker || attempt > RETRY.delays.length) {
+        throw stalled ? new FileError(url, 'stalled') : err;
+      }
+      console.warn(`[load] GTFS, try ${attempt}`, err);
+      render({ status: retryText(url, attempt + 1) });
+      await new Promise((r) => setTimeout(r, RETRY.delays[attempt - 1]));
+    } finally {
+      clearTimeout(timer);
+      gtfsAbort.signal.removeEventListener('abort', superseded);
+    }
+  }
 }
 
 function describe(choice: ArchiveSelection): string {
@@ -480,12 +787,124 @@ let generation = 0;
 /** Aborts the GTFS load of a superseded `load`. */
 let gtfsAbort = new AbortController();
 
+/**
+ * Load the GTFS of the loaded range, then the timeline and the ghosts that
+ * need it. The scores do without it, so a failure is shown with a way to try
+ * again and does not end the load. False when another load took over.
+ */
+async function loadSchedule(
+  w: Worker,
+  feed: string,
+  url: string | null
+): Promise<boolean> {
+  render({ status: t('load.gtfsLoading') });
+  let cached: CachedLoad | null = null;
+  try {
+    if (url) {
+      cached = await loadGtfs(feed, url, w);
+    }
+  } catch (err) {
+    if (w === worker) {
+      failures.show(
+        'gtfs',
+        t('load.gtfsFailed', { reason: problemText(err) }),
+        () => void retrySchedule(w, feed, url)
+      );
+    }
+  }
+  const gtfs = cached?.feed ?? null;
+  if (w !== worker) {
+    gtfs?.release();
+    return false;
+  }
+  if (cached?.restored) {
+    notify.info(t('load.gtfsRestored', { label: cached.entry?.label ?? '' }));
+  }
+  if (cached?.storeError) {
+    notify.warning(cached.storeError);
+  }
+  const timeZone = gtfs?.agencies[0]?.timezone || 'UTC';
+  gtfsFeed = gtfs;
+  if (gtfs) {
+    mapCtrl.loadScheduledFeed(gtfs);
+  } else {
+    mapCtrl.clearScheduledFeed();
+  }
+  const bins = await call(w, {
+    type: 'timeline',
+    timeZone,
+    binS: CONFIG.TIMELINE_BIN_S,
+  });
+  if (w !== worker || bins.type !== 'timeline') {
+    return false;
+  }
+  if (bins.days.length) {
+    timeline.setData({
+      days: bins.days,
+      zone: timeZone,
+      binS: CONFIG.TIMELINE_BIN_S,
+      start: bins.start,
+      end: bins.end,
+    });
+  }
+  render({ timeZone, feed: gtfs, gtfsMissing: !gtfs });
+  if (gtfs) {
+    await call(w, {
+      type: 'stops',
+      stops: [...gtfs.stops.values()].map((s) => [s.id, s.lat, s.lon]),
+    });
+  }
+  return w === worker;
+}
+
+/** Try the GTFS again, then score again: the hours depend on its time zone. */
+async function retrySchedule(
+  w: Worker,
+  feed: string,
+  url: string | null
+): Promise<void> {
+  if (w !== worker || syncing) {
+    return;
+  }
+  syncing = true;
+  if (await loadSchedule(w, feed, url)) {
+    await syncProducers();
+  }
+}
+
+/** Loads `choice`; false when the reader declined its size. */
 async function load(
   choice: ArchiveSelection,
   index: ArchiveIndex | null,
-  focus: MapFocus = { type: 'home' }
-) {
+  want: Wanted,
+  focus: MapFocus = { type: 'home' },
+  agreed = 0
+): Promise<boolean> {
+  const feed = index?.feeds[choice.feed];
+  const dates = feed ? datesInRange(feed, choice.from, choice.to) : [];
+  manifest = await fetchManifest();
+  const variants = variantOptions(
+    feed?.dates ?? {},
+    dates,
+    manifest.state === 'ok' ? manifest.manifest : null
+  );
+  const rows = dates.reduce((n, d) => n + feed!.dates[d].predictions, 0);
+  const total =
+    rows + rowsOf(variants.filter((o) => want.producers.includes(o.producer)));
+  if (total > agreed && !(await confirmRows(total))) {
+    return false;
+  }
+
   const gen = ++generation;
+  agreedRows = Math.max(agreed, total);
+  recordedRows = rows;
+  rangeDays = dates.length;
+  wanted = want;
+  options = [];
+  ticked = [];
+  added = new Set();
+  syncing = true;
+  failures.clear();
   gtfsAbort.abort();
   gtfsAbort = new AbortController();
   const label = describe(choice);
@@ -507,7 +926,7 @@ async function load(
   ghosts = [];
   ghostBusy = false;
   ghostAgain = false;
-  timeline.setProducers([]);
+  renderProducers();
   timeline.setData(null);
   frameVehicles = [];
   mapCtrl.clearVehicles();
@@ -515,9 +934,11 @@ async function load(
   view = {
     label,
     timeZone: 'UTC',
-    status: t('load.progress', { done: 0, total: 1 }),
+    status: t('load.progress', { done: 0, total: dates.length }),
     report: null,
-    gpsMissing: false,
+    marks: [],
+    mixed: [],
+    gtfsMissing: false,
     metric,
     feed: null,
     filter: { type: 'home' },
@@ -525,116 +946,110 @@ async function load(
   render({});
   bottomSheet.close();
 
-  const feed = index?.feeds[choice.feed];
-  const dates = feed ? datesInRange(feed, choice.from, choice.to) : [];
-  const packages: Source[] = dates.map((date) => ({ feed: choice.feed, date }));
+  const packages: Source[] = dates.map((date) => ({
+    feed: choice.feed,
+    date,
+    trips: feed!.dates[date].trips,
+    predictions: feed!.dates[date].predictions,
+  }));
   selection = choice;
-  writeHash(selection, focus);
+  writeHash(selection, focus, hashProducers());
+
+  if (!packages.length) {
+    render({ status: null });
+    failures.show('load', t('load.noDays', { label }), null);
+    return true;
+  }
 
   try {
-    const loaded = await call(w, { type: 'load', packages }, (done, total) => {
-      if (gen === generation) {
-        render({ status: t('load.progress', { done, total }) });
+    const loaded = await call(
+      w,
+      { type: 'load', packages },
+      ({ done, total, retry }) => {
+        if (gen === generation) {
+          const status = t('load.progress', { done, total });
+          render({
+            status: retry
+              ? `${status} - ${retryText(retry.path, retry.attempt)}`
+              : status,
+          });
+        }
       }
-    });
+    );
     if (gen !== generation || loaded.type !== 'loaded') {
-      return;
+      return true;
     }
     ready = w;
-    render({ status: t('load.gtfsLoading') });
-
-    let cached: CachedLoad | null = null;
-    try {
-      const url = loaded.metas[loaded.metas.length - 1]?.gtfs;
-      if (url) {
-        cached = await loadGtfs(choice.feed, url, {
-          signal: gtfsAbort.signal,
-          onProgress: (p) => {
-            if (gen === generation) {
-              render({ status: gtfsProgressText(p) });
-            }
-          },
-        });
-      }
-    } catch (err) {
-      // A superseded load's GTFS is aborted on purpose.
-      if (gen === generation) {
-        notify.warning(
-          t('load.gtfsFailed', {
-            reason: String((err as Error).message ?? err),
-          })
-        );
-      }
+    options = [...loaded.recorded.map(recordedOption), ...variants];
+    wanted = null;
+    const available = new Set([
+      ...loaded.recorded,
+      ...variants.filter((o) => o.dates.length).map((o) => o.producer),
+    ]);
+    const gone = want.producers.filter((p) => !available.has(p));
+    if (gone.length) {
+      notify.warning(t('load.producersGone', { producers: gone.join(', ') }));
     }
-    const gtfs = cached?.feed ?? null;
-    if (gen !== generation) {
-      gtfs?.release();
-      return;
+    setTicked([
+      ...new Set([
+        ...(want.allRecorded ? loaded.recorded : []),
+        ...want.producers.filter((p) => available.has(p)),
+      ]),
+    ]);
+    const url = loaded.metas[loaded.metas.length - 1]?.gtfs;
+    if (!(await loadSchedule(w, choice.feed, url ? archiveUrl(url) : null))) {
+      return true;
     }
-    if (cached?.restored) {
-      notify.info(t('load.gtfsRestored', { label: cached.entry?.label ?? '' }));
-    }
-    if (cached?.storeError) {
-      notify.warning(cached.storeError);
-    }
-    const timeZone = gtfs?.agencies[0]?.timezone || 'UTC';
-    gtfsFeed = gtfs;
-    if (gtfs) {
-      mapCtrl.loadScheduledFeed(gtfs);
-    } else {
-      mapCtrl.clearScheduledFeed();
-    }
-    const bins = await call(w, {
-      type: 'timeline',
-      timeZone,
-      binS: CONFIG.TIMELINE_BIN_S,
-    });
-    if (gen !== generation || bins.type !== 'timeline') {
-      return;
-    }
-    if (bins.days.length) {
-      timeline.setData({
-        days: bins.days,
-        zone: timeZone,
-        binS: CONFIG.TIMELINE_BIN_S,
-        start: bins.start,
-        end: bins.end,
-      });
-    }
-    render({ timeZone, feed: gtfs, status: t('load.scoring') });
-
-    const stops: [string, number, number][] | null = gtfs
-      ? [...gtfs.stops.values()].map((s) => [s.id, s.lat, s.lon])
-      : null;
-    const scored = await call(w, { type: 'score', stops, timeZone });
-    if (gen !== generation || scored.type !== 'report') {
-      return;
-    }
-    fullReport = scored.report;
-    render({ report: scored.report, status: null, gpsMissing: !gtfs });
-    timeline.setProducers(scored.report.producers);
-    notify.success(t('load.loaded', { label }));
     if (filter.type !== 'home') {
       select(filter);
-    } else {
-      requestFrame();
+    }
+    await syncProducers();
+    if (gen === generation && view?.report) {
+      notify.success(t('load.loaded', { label }));
     }
   } catch (err) {
     if (gen !== generation) {
-      return;
+      return true;
     }
-    const reason = err instanceof Error ? err.message : String(err);
+    // Nothing was scored, so nothing is left on screen that could mislead.
+    picker.render(null);
+    timeline.setData(null);
     render({ status: null });
-    notify.error(t('load.failed', { label, reason }));
+    failures.show(
+      'load',
+      t('load.failed', { label, reason: failureText(err) }),
+      () => void retryLoad(choice, want, agreedRows)
+    );
   }
+  return true;
+}
+
+/** Load again after a failure, for the view asked for meanwhile. */
+async function retryLoad(
+  choice: ArchiveSelection,
+  want: Wanted,
+  agreed: number
+): Promise<void> {
+  const gen = generation;
+  render({ status: t('load.index') });
+  forgetArchiveIndex();
+  const [index, error] = await archiveIndex();
+  if (gen !== generation) {
+    return;
+  }
+  if (!index) {
+    render({ status: null });
+    failures.show('load', error!, () => void retryLoad(choice, want, agreed));
+    return;
+  }
+  await load(choice, index, want, filter, agreed);
 }
 
 async function archiveIndex(): Promise<[ArchiveIndex | null, string | null]> {
   try {
     return [await fetchArchiveIndex(), null];
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    return [null, t('load.indexFailed', { reason })];
+    return [null, t('load.indexFailed', { reason: problemText(err) })];
   }
 }
 
@@ -663,8 +1078,30 @@ function archiveSection(
   };
 }
 
+/** The ticked producers carry over; another feed has its own recorded ones. */
+function wantedFor(feed: string): Wanted {
+  if (!selection) {
+    return { producers: [], allRecorded: true };
+  }
+  if (wanted && feed === selection.feed) {
+    return wanted;
+  }
+  if (feed === selection.feed) {
+    const producers = hashProducers();
+    return { producers: producers ?? [], allRecorded: producers === null };
+  }
+  return {
+    producers: tickedOptions()
+      .filter((o) => o.variant !== null)
+      .map((o) => o.producer),
+    allRecorded: true,
+  };
+}
+
 async function openLoad(): Promise<void> {
+  loadBtn.disabled = true;
   const [index, error] = await archiveIndex();
+  loadBtn.disabled = false;
   for (;;) {
     const result = await showLoadModal(null, {
       realtime: false,
@@ -681,28 +1118,38 @@ async function openLoad(): Promise<void> {
       continue;
     }
     if (choice) {
-      await load(choice, index);
+      await load(choice, index, wantedFor(choice.feed));
     }
     return;
   }
 }
 
-document
-  .getElementById('load-btn')!
-  .addEventListener('click', () => void openLoad());
+const loadBtn = document.getElementById('load-btn') as HTMLButtonElement;
+loadBtn.addEventListener('click', () => void openLoad());
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 
 async function boot(): Promise<void> {
   const linked = readHash();
   if (linked) {
+    document.getElementById('report-head')!.innerHTML = renderStatus(
+      t('load.index')
+    );
     const [index, error] = await archiveIndex();
     if (index) {
-      const { focus, ...range } = linked;
-      await load(range, index, focus);
+      const { focus, producers, feed, from, to } = linked;
+      const want = {
+        producers: producers ?? [],
+        allRecorded: producers === null,
+      };
+      if (await load({ feed, from, to }, index, want, focus)) {
+        return;
+      }
+    } else {
+      renderEmpty();
+      failures.show('load', error!, () => void boot());
       return;
     }
-    notify.error(error ?? '');
   }
   renderEmpty();
   await showHelpPageOnce('welcome', { continueLabel: t('help.welcome.start') });

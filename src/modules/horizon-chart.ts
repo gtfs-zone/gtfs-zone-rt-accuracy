@@ -1,13 +1,12 @@
 /**
- * One line per producer of the selected metric by horizon bucket. Baselines
- * are dashed, so identity does not rest on color alone; uPlot's live legend
- * is the hover readout.
+ * One line per producer of the selected metric by horizon bucket. uPlot's live
+ * legend names the lines and is the hover readout.
  */
 
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import type { Report } from '../metrics/score';
-import { isBaseline, producerColor } from './producer-colors';
+import { DASHES, type ProducerMark } from './producer-colors';
 import { metricValue, type Metric } from './metrics-format';
 
 let chart: uPlot | null = null;
@@ -24,6 +23,7 @@ function ink(): { axis: string; grid: string } {
 export function renderHorizonChart(
   el: HTMLElement,
   report: Report,
+  marks: ProducerMark[],
   metric: Metric,
   format: (v: number | null) => string
 ): void {
@@ -34,13 +34,12 @@ export function renderHorizonChart(
   if (groups.length === 0) {
     return;
   }
-  const recorded = report.producers.filter((p) => !isBaseline(p));
   const { axis, grid } = ink();
   const xs = groups.map((_, i) => i);
   const data: uPlot.AlignedData = [
     xs,
-    ...report.producers.map((p) =>
-      groups.map((g) => metricValue(g.producers[p], metric))
+    ...marks.map((m) =>
+      groups.map((g) => metricValue(g.producers[m.producer], metric))
     ),
   ];
   const axisStyle = {
@@ -68,12 +67,12 @@ export function renderHorizonChart(
       ],
       series: [
         { label: 'min', value: (_u, v) => groups[v]?.key ?? '' },
-        ...report.producers.map((p) => ({
-          label: p,
-          stroke: producerColor(p, recorded),
+        ...marks.map((m) => ({
+          label: m.label,
+          stroke: m.color,
           width: 2,
-          dash: isBaseline(p) ? [6, 4] : undefined,
-          points: { size: 8, fill: producerColor(p, recorded) },
+          dash: m.dash ? DASHES[m.dash] : undefined,
+          points: { size: 8, fill: m.color },
           value: (_u: uPlot, v: number | null) =>
             v === null ? '--' : format(v),
         })),
