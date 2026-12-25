@@ -67,10 +67,13 @@ export const en = {
 
   'slider.play': 'Play',
   'slider.pause': 'Pause',
+  'slider.back': 'Back {minutes} minutes',
+  'slider.forward': 'Forward {minutes} minutes',
   'slider.time': 'Map time',
   'slider.vehicles': '{n} vehicles',
   'slider.ghosts': 'Ghosts',
   'timeline.title': 'Timeline',
+  'timeline.axis': 'Vehicles',
   'timeline.recorded': '{date}: {share}% recorded',
   'crumb.data': 'Data',
   'crumb.vehicle': 'Vehicle',

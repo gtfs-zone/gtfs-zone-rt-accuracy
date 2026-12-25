@@ -3,7 +3,7 @@
 import type { Problem } from '../archive-file';
 import type { Ghost } from '../metrics/ghosts';
 import type { Report, ScoreFilter } from '../metrics/score';
-import type { TimelineDay } from '../metrics/timeline';
+import type { TimelineRange } from '../metrics/timeline';
 import type { FrameVehicle } from '../metrics/vehicles';
 
 /** A feed's day in the archive: its package, or a variant's predictions. */
@@ -65,7 +65,13 @@ export type RequestBody =
       maxAge: number;
       filter?: ScoreFilter;
     }
-  | { type: 'timeline'; timeZone: string; binS: number };
+  | {
+      type: 'timeline';
+      /** The loaded service dates, sorted. */
+      dates: string[];
+      timeZone: string;
+      binS: number;
+    };
 
 /** Every request carries an id that its responses echo. */
 export type Request = RequestBody & { id: number };
@@ -87,13 +93,7 @@ export type ResponseBody =
   | { type: 'done' }
   | { type: 'report'; report: Report }
   | { type: 'frame'; vehicles: FrameVehicle[]; ghosts: Ghost[] }
-  | {
-      type: 'timeline';
-      days: TimelineDay[];
-      /** First and last fix, else the recorded coverage. */
-      start: number;
-      end: number;
-    }
+  | { type: 'timeline'; range: TimelineRange }
   | { type: 'error'; message: string; file?: FileFailure };
 
 export type Response = ResponseBody & { id: number };

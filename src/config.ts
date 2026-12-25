@@ -13,9 +13,9 @@ export const CONFIG = {
 
   /** A vehicle drops off the map this long after its last fix, in seconds. */
   FIX_MAX_AGE_S: 300,
-  /** Timeline seek resolution, in seconds. */
+  /** Finest step of a click or drag on the timeline, in seconds. */
   SLIDER_STEP_S: 30,
-  /** Timeline histogram bin, in seconds. */
+  /** Finest timeline histogram bin, in seconds. */
   TIMELINE_BIN_S: 300,
   /** Playback: simulated seconds per tick, and the tick length. */
   PLAY_STEP_S: 30,
