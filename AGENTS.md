@@ -44,6 +44,13 @@ gtfs-zone-infra's `tofu/apps.tf`.
   how buckets combine, text and sources. The scorer, the panel and the guide
   (`modules/benchmark-view.ts`) name none of them. Add only definitions that are
   public and exact, described in our own words.
+- `src/metrics/curve.ts`: prediction curves (apply, validate, fit, test,
+  serialize). The file format is shared with gtfs-zone-rt-delay-estimator, which
+  applies it. The fit walks the scorer's samples (`metrics/samples.ts`) and is
+  measured from each row's own timestamp, as that is all the estimator has. Test
+  days never reach the fit, only days replayed with the manifest's version and
+  params are used, and a variant with a `curve` is refused.
+  `modules/curve-view.ts` is its panel section and guide.
 - `src/worker/`: fetches and parses packages and runs the scorer off the main
   thread. `protocol.ts` is the message contract.
 - `src/archive-file.ts` reads every archive file: a few tries, a limit on
