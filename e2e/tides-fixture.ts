@@ -160,16 +160,34 @@ export interface ArchivedDay {
   files: Map<string, string>;
 }
 
+/** Another day than the reference weekday, and only some of its routes. */
+interface Slice {
+  /** Days after the reference weekday, which stay in daylight saving time. */
+  day: number;
+  routes: string[];
+}
+
 /** The package, naming `gtfsUrl` as the GTFS it was built against. */
-export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
+export function mbtaDemoTides(gtfsUrl: string, slice?: Slice): ArchivedDay {
   const { dates, servicesByDay, routesByMode } = mbtaDemoManifest();
-  const routes = new Set([
-    ...routesByMode.subway,
-    ...routesByMode.tram,
-    ...EXTRA_ROUTES,
-  ]);
+  const routes = new Set(
+    slice?.routes ?? [
+      ...routesByMode.subway,
+      ...routesByMode.tram,
+      ...EXTRA_ROUTES,
+    ]
+  );
+  const day = slice?.day ?? 0;
   const date = dates.weekday;
-  const serviceDate = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+  const serviceDate = new Date(
+    Date.UTC(
+      Number(date.slice(0, 4)),
+      Number(date.slice(4, 6)) - 1,
+      Number(date.slice(6)) + day
+    )
+  )
+    .toISOString()
+    .slice(0, 10);
   // The reference weekday is in daylight saving time.
   const midnight = Date.parse(`${serviceDate}T00:00:00-04:00`) / 1000;
   const iso = (t: number) =>
@@ -197,8 +215,8 @@ export function mbtaDemoTides(gtfsUrl: string): ArchivedDay {
     }
   }
 
-  const rand = random(20261007);
-  const variantRand = random(20261008);
+  const rand = random(20261007 + 2 * day);
+  const variantRand = random(20261008 + 2 * day);
   const replayed = new Map<string, Row[]>(VARIANTS.map((v) => [v.id, []]));
   const tripsPerformed: Row[] = [];
   const visits: Row[] = [];
