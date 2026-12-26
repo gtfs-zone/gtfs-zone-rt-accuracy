@@ -9,6 +9,12 @@
  * had a prediction; coverage is the share of all samples where one had one.
  */
 
+import {
+  BENCHMARKS,
+  BenchmarkTally,
+  type Benchmark,
+  type BenchmarkScore,
+} from './benchmarks';
 import type { Dataset, PredictionTable, Trip } from './dataset';
 
 const SAMPLE_STEP = 60;
@@ -47,6 +53,8 @@ export interface ScoreOptions {
   /** IANA zone for the hour-of-day breakdown. */
   timeZone: string;
   filter?: ScoreFilter;
+  /** Absent scores the published ones. */
+  benchmarks?: readonly Benchmark[];
 }
 
 /** Whether `trip` passes the route and trip parts of `filter`. */
@@ -102,6 +110,8 @@ export interface Report {
   byRoute: GroupStats[];
   byDate: GroupStats[];
   byHour: GroupStats[];
+  /** By benchmark id, then producer; over the shared samples. */
+  benchmarks: Record<string, Record<string, BenchmarkScore>>;
   counts: {
     trips: number;
     visits: number;
@@ -233,6 +243,11 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
   const hourGroups = Array.from({ length: 24 }, (_, h) =>
     byHour.get(String(h))
   );
+  const benchmarks = opts.benchmarks ?? BENCHMARKS;
+  /** Per producer, one tally per benchmark. */
+  const tallies = producers.map(() =>
+    benchmarks.map((b) => new BenchmarkTally(b))
+  );
   const horizonGroups = HORIZONS.map((_, i) => byHorizon.get(String(i)));
 
   const counts: Report['counts'] = {
@@ -352,6 +367,9 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
             for (const group of tripGroups) {
               group.accs[p].add(error);
             }
+            for (const tally of tallies[p]) {
+              tally.add(k * SAMPLE_STEP, error);
+            }
           }
         }
       }
@@ -403,6 +421,14 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
     ),
     byDate: list(byDate, (a, b) => a.localeCompare(b)),
     byHour: list(byHour, numeric),
+    benchmarks: Object.fromEntries(
+      benchmarks.map((b, i) => [
+        b.id,
+        Object.fromEntries(
+          producers.map((name, p) => [name, tallies[p][i].score()])
+        ),
+      ])
+    ),
     counts,
     limiting,
     substituted: Object.fromEntries(producers.map((p, i) => [p, swaps[i]])),
