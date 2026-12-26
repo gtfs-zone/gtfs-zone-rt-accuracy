@@ -12,6 +12,7 @@ import {
 } from 'gtfs-zone-web-common/ui/help-pages';
 import { t } from '../i18n/messages';
 import type { ManifestResult } from './methods-manifest';
+import { benchmarksPage } from './benchmark-view';
 import { methodsPage } from './methods-page';
 
 const welcomePage: HelpPage = {
@@ -83,5 +84,11 @@ const ABOUT_APP: AboutApp = {
 
 /** `manifest` gives the archive's methods as last fetched. */
 export function helpPages(manifest: () => ManifestResult | null): HelpPage[] {
-  return [welcomePage, methodsPage(manifest), ghostsPage, aboutPage(ABOUT_APP)];
+  return [
+    welcomePage,
+    methodsPage(manifest),
+    benchmarksPage(),
+    ghostsPage,
+    aboutPage(ABOUT_APP),
+  ];
 }

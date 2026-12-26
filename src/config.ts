@@ -10,6 +10,8 @@ export const CONFIG = {
   GHOSTS_KEY: 'accuracy.map.ghosts',
   /** The metric the panel shows, per device. */
   METRIC_KEY: 'accuracy.metric',
+  /** The benchmark the panel shows, per device. */
+  BENCHMARK_KEY: 'accuracy.benchmark',
 
   /** A vehicle drops off the map this long after its last fix, in seconds. */
   FIX_MAX_AGE_S: 300,

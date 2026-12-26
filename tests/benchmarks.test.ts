@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BENCHMARKS,
   BenchmarkTally,
@@ -6,6 +6,10 @@ import {
 } from '../src/metrics/benchmarks';
 import { buildDataset } from '../src/metrics/dataset';
 import { score } from '../src/metrics/score';
+import {
+  benchmarkSection,
+  benchmarksPage,
+} from '../src/modules/benchmark-view';
 import { at, D, fixturePackage, iso, predictions } from './fixture';
 
 /** A benchmark that appears nowhere in the app. */
@@ -194,5 +198,40 @@ describe('benchmarks in a report', () => {
     expect(at('10:02') - Date.parse(iso('09:50')) / 1000).toBe(720);
     expect(report.byDate[0].key).toBe(D);
     expect(report.benchmarks.moon.p.buckets.map((b) => b.n)).toEqual([9, 3]);
+  });
+});
+
+describe('benchmark display', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const marks = [{ producer: 'p', label: 'P', color: '#000', dash: 0 }];
+
+  it('shows a benchmark it has never heard of', () => {
+    const list = [...BENCHMARKS, MOON];
+    const report = score(buildDataset([fixturePackage()]), {
+      timeZone: 'UTC',
+      benchmarks: list,
+    });
+    const html = benchmarkSection(report, marks, 'moon', list);
+    expect(html).toContain('data-benchmark="moon" aria-pressed="true"');
+    expect(html).toContain('Moon &lt;landing&gt; score (Lunar Lab)');
+    expect(html).toContain('href="https://example.org/moon?a=1&amp;b=2"');
+    expect(html).toContain('0-2 min ahead');
+    expect(html).toContain('45 s sooner to 1 min 15 s later');
+    expect(html).not.toContain(BENCHMARKS[0].name + ' (');
+
+    const guide = benchmarksPage(list).render();
+    expect(guide).toContain('Landings &amp; tides.');
+    expect(guide).toContain('1 min 15 s');
+    expect(guide).toContain('By A. Crater.');
+  });
+
+  it('falls back to the first benchmark, and hides the choice of one', () => {
+    const report = score(buildDataset([fixturePackage()]), {
+      timeZone: 'UTC',
+      benchmarks: [MOON],
+    });
+    const html = benchmarkSection(report, marks, 'gone', [MOON]);
+    expect(html).toContain('Moon &lt;landing&gt; score');
+    expect(html).not.toContain('data-benchmark=');
   });
 });

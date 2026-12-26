@@ -10,10 +10,12 @@ import {
   renderBreadcrumbTrail,
   type BreadcrumbItem,
 } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
+import { showHelpModal } from 'gtfs-zone-web-common/ui/help-modal';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { t } from '../i18n/messages';
 import type { MapFocus } from '../map-controller';
 import type { GroupStats, Report } from '../metrics/score';
+import { benchmarkSection, BENCHMARKS_PAGE } from './benchmark-view';
 import { renderHorizonChart } from './horizon-chart';
 import {
   formatMetric,
@@ -38,6 +40,8 @@ export interface ReportViewState {
   mixed: { label: string; builds: string }[];
   gtfsMissing: boolean;
   metric: Metric;
+  /** Id of the benchmark shown; null, or one that is gone, for the first. */
+  benchmark: string | null;
   /** Route and stop names; null without a GTFS snapshot. */
   feed: GTFSScheduled | null;
   /** What the scores are narrowed to. */
@@ -190,6 +194,8 @@ function metricPicker(metric: Metric): string {
 export class ReportView {
   /** Called when the reader picks another metric. */
   onMetric: ((metric: Metric) => void) | null = null;
+  /** Called when the reader picks another benchmark. */
+  onBenchmark: ((id: string) => void) | null = null;
   /** Called when a By route row or a breadcrumb is clicked. */
   onNavigate: ((focus: MapFocus) => void) | null = null;
 
@@ -207,6 +213,15 @@ export class ReportView {
       const btn = target.closest<HTMLElement>('[data-metric]');
       if (btn?.dataset.metric) {
         this.onMetric?.(btn.dataset.metric as Metric);
+        return;
+      }
+      const benchmark = target.closest<HTMLElement>('[data-benchmark]');
+      if (benchmark?.dataset.benchmark) {
+        this.onBenchmark?.(benchmark.dataset.benchmark);
+        return;
+      }
+      if (target.closest('[data-benchmarks]')) {
+        void showHelpModal(BENCHMARKS_PAGE);
         return;
       }
       const crumb = target.closest<HTMLElement>('[data-nav]');
@@ -268,6 +283,7 @@ export class ReportView {
         const byRoute = filter.type !== 'route' && !byTrip;
         parts.push(
           section(t('report.overall'), overall(r, marks)),
+          benchmarkSection(r, marks, state.benchmark),
           metricPicker(m),
           section(
             t('report.chart', { metric: metricLongLabel(m) }),

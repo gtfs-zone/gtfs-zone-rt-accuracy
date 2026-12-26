@@ -133,6 +133,42 @@ export const fr: Translation<typeof en> = {
   'report.method':
     'Chaque passage est échantillonné chaque minute pendant les 3 heures avant son heure réelle. Les erreurs sont prédit moins réel, en minutes ; un biais positif signifie en retard. Un échantillon ne compte pour les erreurs que si chaque producteur comparé avait une prédiction. La couverture est la part de tous les échantillons où un producteur en avait une : s’il ne prédit qu’une heure à l’avance, il en couvre environ un tiers.',
 
+  'benchmark.title': 'Référentiel publié',
+  'benchmark.definition': 'définition',
+  'benchmark.score': 'Score',
+  'benchmark.bucket': '{from}-{to} min avant',
+  'benchmark.window': 'de {sooner} plus tôt à {later} plus tard',
+  'benchmark.bucketSamples': '{n} échantillons',
+  'benchmark.soon': 'Passé trop tôt',
+  'benchmark.late': 'Passé trop tard',
+  'benchmark.samples': 'Échantillons',
+  'benchmark.read':
+    'Une prédiction est exacte quand le véhicule passe dans la fenêtre qui l’entoure. Le score et les parts passées trop tôt ou trop tard totalisent 100 %.',
+  'benchmark.mean':
+    'Le score est la moyenne simple des tranches : il n’y en a donc pas quand une tranche n’a aucun échantillon.',
+  'benchmark.pooled':
+    'Le score porte sur les échantillons de toutes les tranches réunies : une tranche sans échantillon ne le change donc pas.',
+  'benchmark.ours': 'Règles de cette application, pas du référentiel :',
+  'benchmark.oursList':
+    'Chaque passage est échantillonné à chaque minute entière avant son heure réelle, la dernière fois 1 minute avant. Les premiers arrêts comptent aussi. Un échantillon ne compte que si chaque producteur comparé avait une prédiction : une prédiction manquante n’est donc pas une erreur.',
+  'benchmark.about': 'À propos des référentiels',
+  'benchmark.guide': 'Référentiels',
+  'benchmark.guideTitle': 'Référentiels de précision publiés',
+  'benchmark.intro':
+    'D’autres ont publié des règles précises pour dire quand une prédiction est exacte. Le panneau les applique aux producteurs comparés. Les scores sont calculés par cette application, pas par les auteurs des règles.',
+  'benchmark.ahead': 'Temps restant',
+  'benchmark.soonerBy': 'Le véhicule peut passer plus tôt de',
+  'benchmark.laterBy': 'Plus tard de',
+  'benchmark.aheadActual':
+    'Le temps restant va jusqu’au passage réel du véhicule. Une tranche comprend son début, pas sa fin.',
+  'benchmark.aheadPredicted':
+    'Le temps restant est l’attente prédite par le producteur : le nombre d’échantillons d’une tranche peut donc varier d’un producteur à l’autre. Une prédiction dont l’heure est déjà passée n’est pas comptée. Une tranche comprend son début, pas sa fin.',
+  'benchmark.edgesAccurate':
+    'Un véhicule exactement à la limite de la fenêtre compte comme exact.',
+  'benchmark.edgesMissed':
+    'Un véhicule exactement à la limite de la fenêtre compte comme une erreur.',
+  'benchmark.sources': 'Sources :',
+
   'metric.mae': 'EAM',
   'metric.median': 'Médiane',
   'metric.p90': 'p90',
