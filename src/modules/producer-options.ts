@@ -5,7 +5,8 @@
  */
 
 import type { ArchiveDay } from './archive-index';
-import { localized, type Manifest } from './methods-manifest';
+import { localized } from '../i18n/text';
+import type { Manifest } from './methods-manifest';
 
 /** One build of a variant, and on how many days of the range it ran. */
 export interface VariantBuild {

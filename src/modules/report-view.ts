@@ -23,7 +23,8 @@ import {
   METRICS,
   type Metric,
 } from './metrics-format';
-import { lineSwatch, type ProducerMark } from './producer-colors';
+import type { ProducerMark } from './producer-colors';
+import { section, swatch, table } from './report-parts';
 
 export interface ReportViewState {
   label: string;
@@ -41,26 +42,6 @@ export interface ReportViewState {
   feed: GTFSScheduled | null;
   /** What the scores are narrowed to. */
   filter: MapFocus;
-}
-
-function swatch(mark: ProducerMark): string {
-  return `<span class="inline-flex items-center gap-1 whitespace-nowrap" title="${escapeHtml(mark.producer)}">${lineSwatch(mark)}${escapeHtml(mark.label)}</span>`;
-}
-
-function section(title: string, body: string): string {
-  return `<section class="space-y-2"><h3 class="text-sm font-semibold">${title}</h3>${body}</section>`;
-}
-
-/** `rowAttrs` holds extra attributes per row, such as a click target. */
-function table(head: string[], rows: string[][], rowAttrs?: string[]): string {
-  const th = head.map((h) => `<th>${h}</th>`).join('');
-  const tr = rows
-    .map(
-      (r, n) =>
-        `<tr ${rowAttrs?.[n] ?? ''}>${r.map((c, i) => `<td class="${i ? 'text-right tabular-nums' : ''}">${c}</td>`).join('')}</tr>`
-    )
-    .join('');
-  return `<div class="overflow-x-auto"><table class="table table-xs"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 
 /** A route's short-name badge in its color and its long name, else its id. */
