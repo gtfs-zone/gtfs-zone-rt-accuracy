@@ -11,12 +11,20 @@ import { metricValue, type Metric } from './metrics-format';
 
 let chart: uPlot | null = null;
 
-function ink(): { axis: string; grid: string } {
+/** What the panel's charts share, in the colors of the current theme. */
+export function chartInk() {
   const style = getComputedStyle(document.documentElement);
   const text = style.getPropertyValue('--color-base-content').trim() || '#888';
+  const ink = (share: number) =>
+    `color-mix(in oklab, ${text} ${share}%, transparent)`;
   return {
-    axis: `color-mix(in oklab, ${text} 70%, transparent)`,
-    grid: `color-mix(in oklab, ${text} 12%, transparent)`,
+    axisStyle: {
+      stroke: ink(70),
+      grid: { stroke: ink(12), width: 1 },
+      ticks: { show: false },
+    },
+    /** For lines behind the ones that matter. */
+    faint: ink(35),
   };
 }
 
@@ -34,7 +42,7 @@ export function renderHorizonChart(
   if (groups.length === 0) {
     return;
   }
-  const { axis, grid } = ink();
+  const { axisStyle } = chartInk();
   const xs = groups.map((_, i) => i);
   const data: uPlot.AlignedData = [
     xs,
@@ -42,11 +50,6 @@ export function renderHorizonChart(
       groups.map((g) => metricValue(g.producers[m.producer], metric))
     ),
   ];
-  const axisStyle = {
-    stroke: axis,
-    grid: { stroke: grid, width: 1 },
-    ticks: { show: false },
-  };
   chart = new uPlot(
     {
       width: Math.max(240, el.clientWidth),

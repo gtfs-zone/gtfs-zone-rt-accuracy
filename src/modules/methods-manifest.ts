@@ -41,6 +41,8 @@ export interface Variant {
   method: Method;
   params: Record<string, unknown>;
   paramsHash: string;
+  /** Whether a prediction curve already moves its predictions. */
+  curved: boolean;
 }
 
 export interface Manifest {
@@ -137,7 +139,16 @@ export function parseManifest(raw: unknown): ManifestResult {
       console.warn(`[Methods] left out variant ${id}: incomplete`);
       return [];
     }
-    return [{ id, producer, method, params: object(v.params), paramsHash }];
+    return [
+      {
+        id,
+        producer,
+        method,
+        params: object(v.params),
+        paramsHash,
+        curved: v.curve !== undefined && v.curve !== null,
+      },
+    ];
   });
   return {
     state: 'ok',

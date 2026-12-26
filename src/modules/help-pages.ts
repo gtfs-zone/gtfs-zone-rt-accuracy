@@ -13,6 +13,7 @@ import {
 import { t } from '../i18n/messages';
 import type { ManifestResult } from './methods-manifest';
 import { benchmarksPage } from './benchmark-view';
+import { curvesPage } from './curve-view';
 import { methodsPage } from './methods-page';
 
 const welcomePage: HelpPage = {
@@ -88,6 +89,7 @@ export function helpPages(manifest: () => ManifestResult | null): HelpPage[] {
     welcomePage,
     methodsPage(manifest),
     benchmarksPage(),
+    curvesPage(),
     ghostsPage,
     aboutPage(ABOUT_APP),
   ];

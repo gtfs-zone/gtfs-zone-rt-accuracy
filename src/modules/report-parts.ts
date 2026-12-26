@@ -11,6 +11,11 @@ export function section(title: string, body: string): string {
   return `<section class="space-y-2"><h3 class="text-sm font-semibold">${title}</h3>${body}</section>`;
 }
 
+/** A link out of the app; `url` must be known to be safe. */
+export function link({ label, url }: { label: string; url: string }): string {
+  return `<a class="link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+}
+
 /** `rowAttrs` holds extra attributes per row, such as a click target. */
 export function table(
   head: string[],

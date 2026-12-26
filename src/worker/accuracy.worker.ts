@@ -1,12 +1,13 @@
 /**
  * Loads TIDES packages and scores them off the main thread. A `load` keeps
  * the joined dataset, `add` and `drop` change which method variants it has
- * predictions of, and each `score` reuses it. The fixes stay here: the page
+ * predictions of, and each `score` and `fit` reuses it. The fixes stay here: the page
  * asks for the vehicles at a time (`frame`) and the timeline bins (`timeline`)
  * instead of holding them.
  */
 
 import { FileError } from '../archive-file';
+import { fitCurve } from '../metrics/curve';
 import {
   DatasetBuilder,
   PredictionBuilder,
@@ -116,6 +117,8 @@ self.onmessage = async (e: MessageEvent<Request>) => {
       throw new Error('nothing loaded');
     } else if (req.type === 'score') {
       post(req.id, { type: 'report', report: score(dataset, req) });
+    } else if (req.type === 'fit') {
+      post(req.id, { type: 'curve', result: fitCurve(dataset, req.options) });
     } else if (req.type === 'add') {
       await add(dataset, req);
     } else if (req.type === 'drop') {

@@ -163,6 +163,61 @@ export const en = {
     'A vehicle exactly at the edge of the window counts as a miss.',
   'benchmark.sources': 'Sources:',
 
+  'curve.title': 'Prediction curve',
+  'curve.intro':
+    'Moves predictions by an amount that depends on how far ahead they are. It is fitted on the earlier days and tested on the later ones, on all routes.',
+  'curve.none': 'Compare a replayed method to fit a curve for it.',
+  'curve.recorded':
+    'Recorded predictions do not say which method made them, so no curve can be fitted for them.',
+  'curve.curved':
+    '{producer} already has a curve, and a second one would be fitted on predictions that were moved.',
+  'curve.loading': 'The predictions are still loading.',
+  'curve.days':
+    'A curve needs at least {minFit} days to fit on and {minTest} to test on, replayed with the current version. This gives {fit} and {test}. Load more days or move the split.',
+  'curve.samples':
+    'These days have too few predictions close to a stop to fit a curve on.',
+  'curve.producer': 'Predictions',
+  'curve.testFrom': 'Test from',
+  'curve.perRoute': 'Curve per route',
+  'curve.fit': 'Fit',
+  'curve.split': '{fit} days to fit on, {test} to test on.',
+  'curve.fitting': 'Fitting the curve',
+  'curve.failed': 'Could not fit the curve: {reason}',
+  'curve.chart': 'Seconds added, by minutes ahead',
+  'curve.shift': 'Added',
+  'curve.without': 'Without curve',
+  'curve.with': 'With curve',
+  'curve.routes':
+    '{n} of {total} routes have a curve of their own (thin lines): {routes}. The others use the curve of the feed.',
+  'curve.noRoutes':
+    'No route has {days} days and enough predictions for a curve of its own, so all use the curve of the feed.',
+  'curve.worse':
+    'The curve does not score better than no curve on the test days.',
+  'curve.tested':
+    'Tested on {days} days from {from} to {to}, over the same {n} samples. Score: {benchmark} ({by}).',
+  'curve.download': 'Download curve',
+  'curve.about': 'About curves',
+  'curve.guide.label': 'Curves',
+  'curve.guide.title': 'Prediction curves',
+  'curve.guide.what':
+    'A method can be off in the same way again and again, for example promise a bus a little too late when it is ten minutes away. A curve corrects that. For each time ahead it says how many seconds to add or take away, and it leaves everything else about the method as it is.',
+  'curve.guide.fit':
+    'It is fitted on past errors. For a number of times ahead, the app gathers how much sooner or later vehicles came than predicted, and takes a point within that spread. Far ahead this is the middle one, so that half came sooner and half later. Up to 15 minutes ahead it leans to the early side, because a rider who comes too late misses the bus, while one who comes too early only waits. How far it leans is chosen by the benchmark picked in the panel, trying several values on the last part of the fit days.',
+  'curve.guide.test':
+    'A curve always looks good on the days it was fitted on. So the loaded days are split in time order, by default {share}% to fit and the rest to test, and the table shows only the test days. The downloaded curve is exactly the one in the table.',
+  'curve.guide.trade':
+    'The benchmark improves mostly because fewer vehicles come before their predicted time. The price is more waiting: more of them come later than predicted, and the average error may not get smaller. A curve also cannot follow what changes from trip to trip, and it goes stale when the timetable, the traffic or the method changes.',
+  'curve.guide.routes':
+    'Routes can have curves of their own when they have at least {days} fit days and enough predictions. That helps where routes differ, but each such curve rests on fewer days, so it can also follow chance and do worse on new days than one curve for all. Compare both.',
+  'curve.guide.preview':
+    'The archive holds a row only when a prediction changes, and the test moves each row once, by its time ahead when it was made. Live, the curve is applied again at each update, also when the prediction itself stayed the same. So the live result can differ slightly.',
+  'curve.guide.file':
+    'The file holds the points of the curve and names the method, its version and its params. The curve is only valid for exactly those.',
+  'curve.guide.quantiles':
+    'learns how a predictor’s errors spread, from its past errors, without changing the predictor.',
+  'curve.guide.adjusters':
+    'moves predictions by how far ahead they are, with values set by hand.',
+
   'metric.mae': 'MAE',
   'metric.median': 'Median',
   'metric.p90': 'p90',

@@ -6,7 +6,7 @@
 
 import type { ArchiveDay } from './archive-index';
 import { localized } from '../i18n/text';
-import type { Manifest } from './methods-manifest';
+import type { Manifest, Variant } from './methods-manifest';
 
 /** One build of a variant, and on how many days of the range it ran. */
 export interface VariantBuild {
@@ -24,8 +24,12 @@ export interface ProducerOption {
   summary: string | null;
   /** Null for a recorded producer. */
   variant: string | null;
+  /** What the manifest says about it; null for a recorded producer. */
+  published: Variant | null;
   /** Days of the range with predictions; empty for a recorded producer. */
   dates: string[];
+  /** Those of `dates` replayed as `published` describes. */
+  currentDates: string[];
   /** Prediction rows over `dates`, and of each. */
   rows: number;
   rowsByDate: Record<string, number>;
@@ -54,6 +58,7 @@ export function variantOptions(
     const replayed = dates.filter((d) => days[d]?.variants?.[v.id]);
     const builds = new Map<string, VariantBuild>();
     const rowsByDate: Record<string, number> = {};
+    const currentDates: string[] = [];
     let rows = 0;
     for (const d of replayed) {
       const entry = days[d].variants![v.id];
@@ -69,6 +74,9 @@ export function variantOptions(
           entry.params_hash === v.paramsHash,
       };
       build.days++;
+      if (build.current) {
+        currentDates.push(d);
+      }
       builds.set(key, build);
     }
     return {
@@ -76,7 +84,9 @@ export function variantOptions(
       producer: v.producer,
       label: siblings.length > 1 ? `${name} (${v.id})` : name,
       summary: localized(v.method.summary),
+      published: v,
       dates: replayed,
+      currentDates,
       rows,
       rowsByDate,
       builds: [...builds.values()].sort((a, b) => b.days - a.days),
@@ -90,7 +100,9 @@ export function recordedOption(producer: string): ProducerOption {
     label: producer,
     summary: null,
     variant: null,
+    published: null,
     dates: [],
+    currentDates: [],
     rows: 0,
     rowsByDate: {},
     builds: [],
