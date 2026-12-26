@@ -15,6 +15,11 @@ and credited from the archive's
 [`methods.json`](https://github.com/gtfs-zone/gtfs-zone-rt-delay-estimator/blob/main/docs/methods-json.md).
 The app knows no method by name, so a new one needs no change here.
 
+The panel also scores the compared producers with accuracy benchmarks that
+others have published, such as Transit's
+[ETA Accuracy Benchmark](https://github.com/TransitApp/ETA-Accuracy-Benchmark).
+Their definitions are in [`src/metrics/benchmarks.ts`](src/metrics/benchmarks.ts).
+
 ## Trying a method before it is published
 
 `gtfs-zone-rt-replay --out <dir>` from
