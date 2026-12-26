@@ -34,6 +34,19 @@ test.describe('desktop', () => {
     await settle(page);
     await screenshot(page, '04-methods-guide');
   });
+
+  test('06 benchmark', async ({ page }) => {
+    await toggleProducer(page, 'gtfs.zone/tortoise');
+    await page.locator('#benchmark').scrollIntoViewIfNeeded();
+    await settle(page);
+    await screenshot(page, '06-benchmark');
+  });
+
+  test('07 benchmarks-guide', async ({ page }) => {
+    await page.locator('[data-benchmarks]').click();
+    await settle(page);
+    await screenshot(page, '07-benchmarks-guide');
+  });
 });
 
 test.describe('phone', () => {

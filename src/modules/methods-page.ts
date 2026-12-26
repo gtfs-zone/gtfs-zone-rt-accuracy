@@ -3,8 +3,8 @@
 import type { HelpPage } from 'gtfs-zone-web-common/ui/help-pages';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { t } from '../i18n/messages';
+import { localized } from '../i18n/text';
 import {
-  localized,
   type Credit,
   type Manifest,
   type ManifestResult,

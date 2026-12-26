@@ -10,10 +10,12 @@ import {
   renderBreadcrumbTrail,
   type BreadcrumbItem,
 } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
+import { showHelpModal } from 'gtfs-zone-web-common/ui/help-modal';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { t } from '../i18n/messages';
 import type { MapFocus } from '../map-controller';
 import type { GroupStats, Report } from '../metrics/score';
+import { benchmarkSection, BENCHMARKS_PAGE } from './benchmark-view';
 import { renderHorizonChart } from './horizon-chart';
 import {
   formatMetric,
@@ -23,7 +25,8 @@ import {
   METRICS,
   type Metric,
 } from './metrics-format';
-import { lineSwatch, type ProducerMark } from './producer-colors';
+import type { ProducerMark } from './producer-colors';
+import { section, swatch, table } from './report-parts';
 
 export interface ReportViewState {
   label: string;
@@ -37,30 +40,12 @@ export interface ReportViewState {
   mixed: { label: string; builds: string }[];
   gtfsMissing: boolean;
   metric: Metric;
+  /** Id of the benchmark shown; null, or one that is gone, for the first. */
+  benchmark: string | null;
   /** Route and stop names; null without a GTFS snapshot. */
   feed: GTFSScheduled | null;
   /** What the scores are narrowed to. */
   filter: MapFocus;
-}
-
-function swatch(mark: ProducerMark): string {
-  return `<span class="inline-flex items-center gap-1 whitespace-nowrap" title="${escapeHtml(mark.producer)}">${lineSwatch(mark)}${escapeHtml(mark.label)}</span>`;
-}
-
-function section(title: string, body: string): string {
-  return `<section class="space-y-2"><h3 class="text-sm font-semibold">${title}</h3>${body}</section>`;
-}
-
-/** `rowAttrs` holds extra attributes per row, such as a click target. */
-function table(head: string[], rows: string[][], rowAttrs?: string[]): string {
-  const th = head.map((h) => `<th>${h}</th>`).join('');
-  const tr = rows
-    .map(
-      (r, n) =>
-        `<tr ${rowAttrs?.[n] ?? ''}>${r.map((c, i) => `<td class="${i ? 'text-right tabular-nums' : ''}">${c}</td>`).join('')}</tr>`
-    )
-    .join('');
-  return `<div class="overflow-x-auto"><table class="table table-xs"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 
 /** A route's short-name badge in its color and its long name, else its id. */
@@ -209,6 +194,8 @@ function metricPicker(metric: Metric): string {
 export class ReportView {
   /** Called when the reader picks another metric. */
   onMetric: ((metric: Metric) => void) | null = null;
+  /** Called when the reader picks another benchmark. */
+  onBenchmark: ((id: string) => void) | null = null;
   /** Called when a By route row or a breadcrumb is clicked. */
   onNavigate: ((focus: MapFocus) => void) | null = null;
 
@@ -226,6 +213,15 @@ export class ReportView {
       const btn = target.closest<HTMLElement>('[data-metric]');
       if (btn?.dataset.metric) {
         this.onMetric?.(btn.dataset.metric as Metric);
+        return;
+      }
+      const benchmark = target.closest<HTMLElement>('[data-benchmark]');
+      if (benchmark?.dataset.benchmark) {
+        this.onBenchmark?.(benchmark.dataset.benchmark);
+        return;
+      }
+      if (target.closest('[data-benchmarks]')) {
+        void showHelpModal(BENCHMARKS_PAGE);
         return;
       }
       const crumb = target.closest<HTMLElement>('[data-nav]');
@@ -287,6 +283,7 @@ export class ReportView {
         const byRoute = filter.type !== 'route' && !byTrip;
         parts.push(
           section(t('report.overall'), overall(r, marks)),
+          benchmarkSection(r, marks, state.benchmark),
           metricPicker(m),
           section(
             t('report.chart', { metric: metricLongLabel(m) }),

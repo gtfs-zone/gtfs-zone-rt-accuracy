@@ -5,13 +5,11 @@
  * escaped where it is rendered.
  */
 
-import { getLocale, type Locale } from 'gtfs-zone-web-common/i18n/index';
 import { FileError, readJson } from '../archive-file';
+import type { Text } from '../i18n/text';
 import { problemText } from './load-failure';
 
 const SCHEMA_VERSION = 1;
-
-type Text = Partial<Record<Locale, string>> & { en: string };
 
 export interface MethodParam {
   name: string;
@@ -73,11 +71,6 @@ function text(v: unknown): Text | null {
         de: string(de) || undefined,
       }
     : null;
-}
-
-/** `value` in the page's language, else in English. */
-export function localized(value: Text): string {
-  return value[getLocale()] ?? value.en;
 }
 
 function parseMethod(id: string, raw: unknown): Method | null {

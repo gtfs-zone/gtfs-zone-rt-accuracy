@@ -40,6 +40,10 @@ gtfs-zone-infra's `tofu/apps.tf`.
   and days, versions and row counts from `index.json`
   (`modules/producer-options.ts`). Treat both as untrusted: escape their text
   and link only https URLs.
+- Published accuracy benchmarks are data too (`metrics/benchmarks.ts`): windows,
+  how buckets combine, text and sources. The scorer, the panel and the guide
+  (`modules/benchmark-view.ts`) name none of them. Add only definitions that are
+  public and exact, described in our own words.
 - `src/worker/`: fetches and parses packages and runs the scorer off the main
   thread. `protocol.ts` is the message contract.
 - `src/archive-file.ts` reads every archive file: a few tries, a limit on

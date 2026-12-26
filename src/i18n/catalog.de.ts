@@ -133,6 +133,42 @@ export const de: Translation<typeof en> = {
   'report.method':
     'Jeder Halt wird in den 3 Stunden vor seiner Ist-Zeit jede Minute abgetastet. Fehler sind Prognose minus Ist-Zeit, in Minuten; ein positiver Bias bedeutet verspätet. Eine Stichprobe zählt für die Fehler nur, wenn jeder verglichene Erzeuger eine Prognose hatte. Die Abdeckung ist der Anteil aller Stichproben, in denen ein Erzeuger eine hatte: Wer nur eine Stunde im Voraus prognostiziert, deckt etwa ein Drittel ab.',
 
+  'benchmark.title': 'Veröffentlichter Benchmark',
+  'benchmark.definition': 'Definition',
+  'benchmark.score': 'Ergebnis',
+  'benchmark.bucket': '{from}-{to} min vorher',
+  'benchmark.window': '{sooner} früher bis {later} später',
+  'benchmark.bucketSamples': '{n} Stichproben',
+  'benchmark.soon': 'Zu früh gekommen',
+  'benchmark.late': 'Zu spät gekommen',
+  'benchmark.samples': 'Stichproben',
+  'benchmark.read':
+    'Eine Prognose ist genau, wenn das Fahrzeug innerhalb des Fensters um sie herum kommt. Das Ergebnis und die Anteile, die zu früh oder zu spät kamen, ergeben zusammen 100 %.',
+  'benchmark.mean':
+    'Das Ergebnis ist der einfache Durchschnitt der Abschnitte. Hat ein Abschnitt keine Stichproben, gibt es daher keines.',
+  'benchmark.pooled':
+    'Das Ergebnis gilt für die Stichproben aller Abschnitte zusammen. Ein Abschnitt ohne Stichproben ändert es daher nicht.',
+  'benchmark.ours': 'Regeln dieser App, nicht des Benchmarks:',
+  'benchmark.oursList':
+    'Jeder Halt wird zu jeder vollen Minute vor seiner Ist-Zeit abgetastet, zuletzt 1 Minute vorher. Erste Haltestellen zählen mit. Eine Stichprobe zählt nur, wenn jeder verglichene Erzeuger eine Prognose hatte. Eine fehlende Prognose ist also kein Fehler.',
+  'benchmark.about': 'Über die Benchmarks',
+  'benchmark.guide': 'Benchmarks',
+  'benchmark.guideTitle': 'Veröffentlichte Genauigkeits-Benchmarks',
+  'benchmark.intro':
+    'Andere haben genaue Regeln dafür veröffentlicht, wann eine Prognose als genau gilt. Das Panel wendet sie auf die verglichenen Erzeuger an. Die Ergebnisse berechnet diese App, nicht die Herausgeber der Regeln.',
+  'benchmark.ahead': 'Restzeit',
+  'benchmark.soonerBy': 'Fahrzeug darf früher kommen um',
+  'benchmark.laterBy': 'Später um',
+  'benchmark.aheadActual':
+    'Die Restzeit läuft bis zur tatsächlichen Ankunft des Fahrzeugs. Ein Abschnitt enthält seinen Anfang, nicht sein Ende.',
+  'benchmark.aheadPredicted':
+    'Die Restzeit ist die vom Erzeuger prognostizierte Wartezeit. Die Zahl der Stichproben in einem Abschnitt kann sich daher je Erzeuger unterscheiden. Eine Prognose, deren Zeit schon vorbei ist, zählt nicht. Ein Abschnitt enthält seinen Anfang, nicht sein Ende.',
+  'benchmark.edgesAccurate':
+    'Ein Fahrzeug genau am Rand des Fensters zählt als genau.',
+  'benchmark.edgesMissed':
+    'Ein Fahrzeug genau am Rand des Fensters zählt als Fehler.',
+  'benchmark.sources': 'Quellen:',
+
   'metric.mae': 'MAE',
   'metric.median': 'Median',
   'metric.p90': 'p90',

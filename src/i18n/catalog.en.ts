@@ -127,6 +127,42 @@ export const en = {
   'report.method':
     'Each stop visit is sampled every minute over the 3 hours before its actual time. Errors are predicted minus actual, in minutes; a positive bias means late. A sample counts towards the errors only when every compared producer had a prediction. Coverage is the share of all samples where one had a prediction, so a producer that only predicts an hour ahead covers about a third.',
 
+  'benchmark.title': 'Published benchmark',
+  'benchmark.definition': 'definition',
+  'benchmark.score': 'Score',
+  'benchmark.bucket': '{from}-{to} min ahead',
+  'benchmark.window': '{sooner} sooner to {later} later',
+  'benchmark.bucketSamples': '{n} samples',
+  'benchmark.soon': 'Came too soon',
+  'benchmark.late': 'Came too late',
+  'benchmark.samples': 'Samples',
+  'benchmark.read':
+    'A prediction is accurate when the vehicle comes within the window around it. The score and the shares that came too soon or too late add up to 100%.',
+  'benchmark.mean':
+    'The score is the plain average of the buckets, so there is none when a bucket has no samples.',
+  'benchmark.pooled':
+    'The score is taken over the samples of all buckets together, so a bucket without samples does not change it.',
+  'benchmark.ours': 'Rules of this app, not of the benchmark:',
+  'benchmark.oursList':
+    'Each stop visit is sampled every full minute before its actual time, the last time 1 minute before. First stops count too. A sample counts only when every compared producer had a prediction, so a missing prediction is not a miss.',
+  'benchmark.about': 'About the benchmarks',
+  'benchmark.guide': 'Benchmarks',
+  'benchmark.guideTitle': 'Published accuracy benchmarks',
+  'benchmark.intro':
+    'Others have published exact rules for when a prediction counts as accurate. The panel applies them to the compared producers. The scores are computed by this app, not by the publishers of the rules.',
+  'benchmark.ahead': 'Time ahead',
+  'benchmark.soonerBy': 'Vehicle may come sooner by',
+  'benchmark.laterBy': 'Later by',
+  'benchmark.aheadActual':
+    'The time ahead runs until the vehicle actually came. A bucket includes its start, not its end.',
+  'benchmark.aheadPredicted':
+    'The time ahead is the wait the producer predicted, so producers can have different numbers of samples in a bucket. A prediction whose time has already passed is not counted. A bucket includes its start, not its end.',
+  'benchmark.edgesAccurate':
+    'A vehicle exactly at the edge of the window counts as accurate.',
+  'benchmark.edgesMissed':
+    'A vehicle exactly at the edge of the window counts as a miss.',
+  'benchmark.sources': 'Sources:',
+
   'metric.mae': 'MAE',
   'metric.median': 'Median',
   'metric.p90': 'p90',

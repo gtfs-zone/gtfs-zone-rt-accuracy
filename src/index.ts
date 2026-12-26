@@ -185,8 +185,17 @@ function storedMetric(): Metric {
   }
 }
 
+function storedBenchmark(): string | null {
+  try {
+    return localStorage.getItem(CONFIG.BENCHMARK_KEY);
+  } catch {
+    return null;
+  }
+}
+
 let view: ReportViewState | null = null;
 let metric = storedMetric();
+let benchmark = storedBenchmark();
 
 function render(patch: Partial<ReportViewState>): void {
   if (!view) {
@@ -204,6 +213,16 @@ reportView.onMetric = (next) => {
     // The choice just won't persist.
   }
   render({ metric });
+};
+
+reportView.onBenchmark = (next) => {
+  benchmark = next;
+  try {
+    localStorage.setItem(CONFIG.BENCHMARK_KEY, next);
+  } catch {
+    // The choice just won't persist.
+  }
+  render({ benchmark });
 };
 
 reportView.onNavigate = (focus) => select(focus);
@@ -935,6 +954,7 @@ async function load(
     mixed: [],
     gtfsMissing: false,
     metric,
+    benchmark,
     feed: null,
     filter: { type: 'home' },
   };
