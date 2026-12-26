@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.6.0 (2026-12-26)
+
+### Feat
+
+- show the benchmarks in the panel and the guide
+- **score**: score published accuracy benchmarks
+- **timeline**: show the whole range on one axis instead of day buttons
+- pick the producers to compare, with methods described by the archive
+- **load**: list only archive feeds in the load dialog
+- **load**: load archive days only
+- **map**: load pathways for the station internals
+
+### Fix
+
+- **load**: retry archive files and say which one failed
+- **load**: list an archive feed once in the load dialog
+- **dataset**: drop the stop_visits sequence fallback
+
+### Refactor
+
+- share localized text and the panel's table pieces
+
 ## v0.5.6 (2026-12-12)
 
 ### Fix
