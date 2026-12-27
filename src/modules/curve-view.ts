@@ -402,6 +402,7 @@ export class CurveView {
           by: benchmark.by,
         })
       )}
+      ${small(t('curve.close'))}
       <button type="button" class="btn btn-xs" data-curve-download>${escapeHtml(t('curve.download'))}</button>`;
   }
 

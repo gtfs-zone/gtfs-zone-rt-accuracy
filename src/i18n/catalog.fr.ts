@@ -201,6 +201,8 @@ export const fr: Translation<typeof en> = {
     'Sur les jours de test, la courbe n’obtient pas un meilleur score que sans courbe.',
   'curve.tested':
     'Testée sur {days} jours du {from} au {to}, sur les mêmes {n} échantillons. Score : {benchmark} ({by}).',
+  'curve.close':
+    'Le résultat en direct sera proche, pas identique : la courbe y décale aussi les mises à jour qui répètent une prédiction, absentes de l’archive.',
   'curve.download': 'Télécharger la courbe',
   'curve.about': 'À propos des courbes',
   'curve.guide.label': 'Courbes',
@@ -216,7 +218,7 @@ export const fr: Translation<typeof en> = {
   'curve.guide.routes':
     'Les lignes peuvent avoir leur propre courbe avec au moins {days} jours d’ajustement et assez de prédictions. Cela aide quand les lignes diffèrent, mais chaque courbe repose sur moins de jours : elle peut aussi suivre le hasard et faire moins bien sur de nouveaux jours qu’une seule courbe pour toutes. Comparez les deux.',
   'curve.guide.preview':
-    'L’archive n’a une ligne que lorsqu’une prédiction change, et le test décale chaque ligne une fois, selon son temps restant quand elle a été faite. En direct, la courbe est appliquée de nouveau à chaque mise à jour, même quand la prédiction n’a pas changé. Le résultat en direct peut donc différer légèrement.',
+    'L’archive n’a une ligne que lorsqu’une prédiction change, et le test décale chaque ligne une fois, selon son temps restant quand elle a été faite. En direct, la courbe est appliquée de nouveau à chaque mise à jour, même quand la prédiction n’a pas changé. Le test est donc proche du résultat en direct, pas identique.',
   'curve.guide.file':
     'Le fichier contient les points de la courbe et nomme la méthode, sa version et ses paramètres. La courbe n’est valable que pour ceux-ci.',
   'curve.guide.quantiles':

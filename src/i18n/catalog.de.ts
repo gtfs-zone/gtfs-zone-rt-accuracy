@@ -202,6 +202,8 @@ export const de: Translation<typeof en> = {
     'An den Testtagen ist das Ergebnis mit Kurve nicht besser als ohne.',
   'curve.tested':
     'Getestet an {days} Tagen von {from} bis {to}, mit denselben {n} Stichproben. Ergebnis: {benchmark} ({by}).',
+  'curve.close':
+    'Live ist das Ergebnis ähnlich, nicht genau gleich: Dort verschiebt die Kurve auch Aktualisierungen, die eine Prognose wiederholen und im Archiv fehlen.',
   'curve.download': 'Kurve herunterladen',
   'curve.about': 'Über Kurven',
   'curve.guide.label': 'Kurven',
@@ -217,7 +219,7 @@ export const de: Translation<typeof en> = {
   'curve.guide.routes':
     'Linien können eigene Kurven haben, wenn sie mindestens {days} Anpassungstage und genug Prognosen haben. Das hilft, wo sich Linien unterscheiden. Jede dieser Kurven beruht aber auf weniger Tagen, kann also auch dem Zufall folgen und an neuen Tagen schlechter sein als eine Kurve für alle. Vergleichen Sie beides.',
   'curve.guide.preview':
-    'Das Archiv hat nur dann eine Zeile, wenn sich eine Prognose ändert, und der Test verschiebt jede Zeile einmal, nach ihrer Restzeit bei der Erstellung. Live wird die Kurve bei jeder Aktualisierung neu angewendet, auch wenn die Prognose selbst gleich blieb. Das Ergebnis kann live daher leicht abweichen.',
+    'Das Archiv hat nur dann eine Zeile, wenn sich eine Prognose ändert, und der Test verschiebt jede Zeile einmal, nach ihrer Restzeit bei der Erstellung. Live wird die Kurve bei jeder Aktualisierung neu angewendet, auch wenn die Prognose selbst gleich blieb. Der Test kommt dem Live-Ergebnis daher nahe, trifft es aber nicht genau.',
   'curve.guide.file':
     'Die Datei enthält die Punkte der Kurve und nennt die Methode, ihre Version und ihre Parameter. Die Kurve gilt nur für genau diese.',
   'curve.guide.quantiles':

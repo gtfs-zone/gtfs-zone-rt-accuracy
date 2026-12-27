@@ -195,6 +195,8 @@ export const en = {
     'The curve does not score better than no curve on the test days.',
   'curve.tested':
     'Tested on {days} days from {from} to {to}, over the same {n} samples. Score: {benchmark} ({by}).',
+  'curve.close':
+    'This is close to what the curve gives live, not exact: live it also moves updates that repeat a prediction, which the archive leaves out.',
   'curve.download': 'Download curve',
   'curve.about': 'About curves',
   'curve.guide.label': 'Curves',
@@ -210,7 +212,7 @@ export const en = {
   'curve.guide.routes':
     'Routes can have curves of their own when they have at least {days} fit days and enough predictions. That helps where routes differ, but each such curve rests on fewer days, so it can also follow chance and do worse on new days than one curve for all. Compare both.',
   'curve.guide.preview':
-    'The archive holds a row only when a prediction changes, and the test moves each row once, by its time ahead when it was made. Live, the curve is applied again at each update, also when the prediction itself stayed the same. So the live result can differ slightly.',
+    'The archive holds a row only when a prediction changes, and the test moves each row once, by its time ahead when it was made. Live, the curve is applied again at each update, also when the prediction itself stayed the same. So the test is close to the live result, not exact.',
   'curve.guide.file':
     'The file holds the points of the curve and names the method, its version and its params. The curve is only valid for exactly those.',
   'curve.guide.quantiles':

@@ -32,6 +32,7 @@ test('a curve is fitted, previewed and downloaded', async ({
   await expect(scores).toHaveCount(5);
   await expect(scores.first()).toContainText(/Score\s*\d+\.\d%\s*\d+\.\d%/);
   await expect(section).toContainText('Tested on 4 days');
+  await expect(section).toContainText('close to what the curve gives live');
 
   const [saved] = await Promise.all([
     page.waitForEvent('download'),
