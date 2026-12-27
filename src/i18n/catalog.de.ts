@@ -169,6 +169,64 @@ export const de: Translation<typeof en> = {
     'Ein Fahrzeug genau am Rand des Fensters zählt als Fehler.',
   'benchmark.sources': 'Quellen:',
 
+  'curve.title': 'Prognosekurve',
+  'curve.intro':
+    'Verschiebt Prognosen je nachdem, wie weit sie vorausblicken. Sie wird an den früheren Tagen angepasst und an den späteren getestet, über alle Linien.',
+  'curve.none':
+    'Vergleichen Sie eine nachgespielte Methode, um eine Kurve für sie anzupassen.',
+  'curve.recorded':
+    'Aufgezeichnete Prognosen sagen nicht, welche Methode sie erstellt hat. Für sie lässt sich daher keine Kurve anpassen.',
+  'curve.curved':
+    '{producer} hat schon eine Kurve. Eine zweite würde an bereits verschobenen Prognosen angepasst.',
+  'curve.loading': 'Die Prognosen werden noch geladen.',
+  'curve.days':
+    'Eine Kurve braucht mindestens {minFit} Tage zum Anpassen und {minTest} zum Testen, nachgespielt mit der aktuellen Version. Hier sind es {fit} und {test}. Laden Sie mehr Tage oder verschieben Sie die Trennung.',
+  'curve.samples':
+    'Diese Tage haben zu wenige Prognosen kurz vor einem Halt, um eine Kurve anzupassen.',
+  'curve.producer': 'Prognosen',
+  'curve.testFrom': 'Testen ab',
+  'curve.perRoute': 'Kurve je Linie',
+  'curve.fit': 'Anpassen',
+  'curve.split': '{fit} Tage zum Anpassen, {test} zum Testen.',
+  'curve.fitting': 'Kurve wird angepasst',
+  'curve.failed': 'Die Kurve konnte nicht angepasst werden: {reason}',
+  'curve.chart': 'Addierte Sekunden, nach Minuten im Voraus',
+  'curve.shift': 'Addiert',
+  'curve.without': 'Ohne Kurve',
+  'curve.with': 'Mit Kurve',
+  'curve.routes':
+    '{n} von {total} Linien haben eine eigene Kurve (dünne Linien): {routes}. Die anderen nutzen die Kurve des Feeds.',
+  'curve.noRoutes':
+    'Keine Linie hat {days} Tage und genug Prognosen für eine eigene Kurve. Alle nutzen die Kurve des Feeds.',
+  'curve.worse':
+    'An den Testtagen ist das Ergebnis mit Kurve nicht besser als ohne.',
+  'curve.tested':
+    'Getestet an {days} Tagen von {from} bis {to}, mit denselben {n} Stichproben. Ergebnis: {benchmark} ({by}).',
+  'curve.close':
+    'Live ist das Ergebnis ähnlich, nicht genau gleich: Dort verschiebt die Kurve auch Aktualisierungen, die eine Prognose wiederholen und im Archiv fehlen.',
+  'curve.download': 'Kurve herunterladen',
+  'curve.about': 'Über Kurven',
+  'curve.guide.label': 'Kurven',
+  'curve.guide.title': 'Prognosekurven',
+  'curve.guide.what':
+    'Eine Methode kann immer wieder auf dieselbe Art danebenliegen, etwa einen Bus etwas zu spät ankündigen, wenn er zehn Minuten entfernt ist. Eine Kurve gleicht das aus. Sie sagt für jede Restzeit, wie viele Sekunden dazukommen oder wegfallen, und lässt die Methode sonst, wie sie ist.',
+  'curve.guide.fit':
+    'Sie wird an vergangenen Fehlern angepasst. Für mehrere Restzeiten sammelt die App, wie viel früher oder später Fahrzeuge kamen als prognostiziert, und nimmt einen Punkt aus dieser Streuung. Weit im Voraus ist das der mittlere: Die Hälfte kam früher, die Hälfte später. Bis 15 Minuten im Voraus neigt sie zur frühen Seite, denn wer zu spät kommt, verpasst den Bus, und wer zu früh kommt, wartet nur. Wie stark, entscheidet der im Panel gewählte Benchmark, indem mehrere Werte am letzten Teil der Anpassungstage ausprobiert werden.',
+  'curve.guide.test':
+    'An den Tagen, an denen sie angepasst wurde, sieht eine Kurve immer gut aus. Deshalb werden die geladenen Tage zeitlich getrennt, standardmäßig {share} % zum Anpassen und der Rest zum Testen, und die Tabelle zeigt nur die Testtage. Die heruntergeladene Kurve ist genau die aus der Tabelle.',
+  'curve.guide.trade':
+    'Das Ergebnis wird vor allem besser, weil weniger Fahrzeuge vor ihrer prognostizierten Zeit kommen. Der Preis ist mehr Warten: Mehr von ihnen kommen später als prognostiziert, und der mittlere Fehler wird nicht unbedingt kleiner. Eine Kurve kann auch nicht abbilden, was sich von Fahrt zu Fahrt ändert, und sie veraltet, wenn sich Fahrplan, Verkehr oder Methode ändern.',
+  'curve.guide.routes':
+    'Linien können eigene Kurven haben, wenn sie mindestens {days} Anpassungstage und genug Prognosen haben. Das hilft, wo sich Linien unterscheiden. Jede dieser Kurven beruht aber auf weniger Tagen, kann also auch dem Zufall folgen und an neuen Tagen schlechter sein als eine Kurve für alle. Vergleichen Sie beides.',
+  'curve.guide.preview':
+    'Das Archiv hat nur dann eine Zeile, wenn sich eine Prognose ändert, und der Test verschiebt jede Zeile einmal, nach ihrer Restzeit bei der Erstellung. Live wird die Kurve bei jeder Aktualisierung neu angewendet, auch wenn die Prognose selbst gleich blieb. Der Test kommt dem Live-Ergebnis daher nahe, trifft es aber nicht genau.',
+  'curve.guide.file':
+    'Die Datei enthält die Punkte der Kurve und nennt die Methode, ihre Version und ihre Parameter. Die Kurve gilt nur für genau diese.',
+  'curve.guide.quantiles':
+    'lernt aus vergangenen Fehlern, wie die Fehler eines Prognoseverfahrens streuen, ohne das Verfahren zu ändern.',
+  'curve.guide.adjusters':
+    'verschiebt Prognosen nach ihrer Restzeit, mit von Hand gesetzten Werten.',
+
   'metric.mae': 'MAE',
   'metric.median': 'Median',
   'metric.p90': 'p90',

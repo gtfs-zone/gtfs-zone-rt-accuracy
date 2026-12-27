@@ -169,6 +169,63 @@ export const fr: Translation<typeof en> = {
     'Un véhicule exactement à la limite de la fenêtre compte comme une erreur.',
   'benchmark.sources': 'Sources :',
 
+  'curve.title': 'Courbe de prédiction',
+  'curve.intro':
+    'Décale les prédictions selon leur temps restant. Elle est ajustée sur les premiers jours et testée sur les suivants, sur toutes les lignes.',
+  'curve.none': 'Comparez une méthode rejouée pour lui ajuster une courbe.',
+  'curve.recorded':
+    'Les prédictions enregistrées n’indiquent pas quelle méthode les a produites : aucune courbe ne peut leur être ajustée.',
+  'curve.curved':
+    '{producer} a déjà une courbe ; une seconde serait ajustée sur des prédictions déjà décalées.',
+  'curve.loading': 'Les prédictions sont encore en cours de chargement.',
+  'curve.days':
+    'Une courbe demande au moins {minFit} jours d’ajustement et {minTest} jours de test, rejoués avec la version actuelle. Il y en a ici {fit} et {test}. Chargez plus de jours ou déplacez la séparation.',
+  'curve.samples':
+    'Ces jours ont trop peu de prédictions proches d’un arrêt pour ajuster une courbe.',
+  'curve.producer': 'Prédictions',
+  'curve.testFrom': 'Tester dès le',
+  'curve.perRoute': 'Courbe par ligne',
+  'curve.fit': 'Ajuster',
+  'curve.split': '{fit} jours d’ajustement, {test} jours de test.',
+  'curve.fitting': 'Ajustement de la courbe',
+  'curve.failed': 'Impossible d’ajuster la courbe : {reason}',
+  'curve.chart': 'Secondes ajoutées, par minutes restantes',
+  'curve.shift': 'Ajout',
+  'curve.without': 'Sans courbe',
+  'curve.with': 'Avec courbe',
+  'curve.routes':
+    '{n} lignes sur {total} ont leur propre courbe (traits fins) : {routes}. Les autres utilisent celle du réseau.',
+  'curve.noRoutes':
+    'Aucune ligne n’a {days} jours et assez de prédictions pour sa propre courbe : toutes utilisent celle du réseau.',
+  'curve.worse':
+    'Sur les jours de test, la courbe n’obtient pas un meilleur score que sans courbe.',
+  'curve.tested':
+    'Testée sur {days} jours du {from} au {to}, sur les mêmes {n} échantillons. Score : {benchmark} ({by}).',
+  'curve.close':
+    'Le résultat en direct sera proche, pas identique : la courbe y décale aussi les mises à jour qui répètent une prédiction, absentes de l’archive.',
+  'curve.download': 'Télécharger la courbe',
+  'curve.about': 'À propos des courbes',
+  'curve.guide.label': 'Courbes',
+  'curve.guide.title': 'Courbes de prédiction',
+  'curve.guide.what':
+    'Une méthode peut se tromper toujours de la même façon, par exemple annoncer un bus un peu trop tard quand il est à dix minutes. Une courbe corrige cela. Pour chaque temps restant, elle dit combien de secondes ajouter ou retirer, sans rien changer d’autre à la méthode.',
+  'curve.guide.fit':
+    'Elle est ajustée sur les erreurs passées. Pour plusieurs temps restants, l’application relève de combien les véhicules sont passés plus tôt ou plus tard que prédit, et prend un point dans cette dispersion. Loin à l’avance, c’est celui du milieu : la moitié est passée plus tôt, l’autre plus tard. Jusqu’à 15 minutes, elle penche du côté tôt, car un voyageur qui arrive trop tard manque le bus, alors que celui qui arrive trop tôt attend seulement. Le référentiel choisi dans le panneau décide de combien, en essayant plusieurs valeurs sur la dernière partie des jours d’ajustement.',
+  'curve.guide.test':
+    'Une courbe paraît toujours bonne sur les jours où elle a été ajustée. Les jours chargés sont donc séparés dans l’ordre du temps, par défaut {share} % pour ajuster et le reste pour tester, et le tableau ne montre que les jours de test. La courbe téléchargée est exactement celle du tableau.',
+  'curve.guide.trade':
+    'Le score s’améliore surtout parce que moins de véhicules passent avant l’heure prédite. Le prix est plus d’attente : davantage passent après, et l’erreur moyenne ne diminue pas forcément. Une courbe ne peut pas non plus suivre ce qui change d’une course à l’autre, et elle vieillit quand les horaires, le trafic ou la méthode changent.',
+  'curve.guide.routes':
+    'Les lignes peuvent avoir leur propre courbe avec au moins {days} jours d’ajustement et assez de prédictions. Cela aide quand les lignes diffèrent, mais chaque courbe repose sur moins de jours : elle peut aussi suivre le hasard et faire moins bien sur de nouveaux jours qu’une seule courbe pour toutes. Comparez les deux.',
+  'curve.guide.preview':
+    'L’archive n’a une ligne que lorsqu’une prédiction change, et le test décale chaque ligne une fois, selon son temps restant quand elle a été faite. En direct, la courbe est appliquée de nouveau à chaque mise à jour, même quand la prédiction n’a pas changé. Le test est donc proche du résultat en direct, pas identique.',
+  'curve.guide.file':
+    'Le fichier contient les points de la courbe et nomme la méthode, sa version et ses paramètres. La courbe n’est valable que pour ceux-ci.',
+  'curve.guide.quantiles':
+    'apprend la dispersion des erreurs d’un prédicteur à partir de ses erreurs passées, sans changer le prédicteur.',
+  'curve.guide.adjusters':
+    'décale les prédictions selon leur temps restant, avec des valeurs réglées à la main.',
+
   'metric.mae': 'EAM',
   'metric.median': 'Médiane',
   'metric.p90': 'p90',

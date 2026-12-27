@@ -15,18 +15,17 @@ import {
   type Benchmark,
   type BenchmarkScore,
 } from './benchmarks';
-import type { Dataset, PredictionTable, Trip } from './dataset';
+import type { Dataset, Trip } from './dataset';
+import { actualTime, InEffect, SAMPLE_STEP, SAMPLES } from './samples';
 
-const SAMPLE_STEP = 60;
 /** Seconds before the actual time, above the first bound up to the second. */
 const HORIZONS: [number, number][] = [
   [0, 300],
   [300, 900],
   [900, 1800],
   [1800, 3600],
-  [3600, 10800],
+  [3600, SAMPLES * SAMPLE_STEP],
 ];
-const SAMPLES = HORIZONS[HORIZONS.length - 1][1] / SAMPLE_STEP;
 /** The horizon bucket of the sample `k` steps before the actual time. */
 const BUCKET = Uint8Array.from({ length: SAMPLES + 1 }, (_, k) =>
   Math.max(
@@ -45,6 +44,7 @@ export interface ScoreFilter {
   /** A stop and its child platforms. */
   stopIds?: string[];
   tripKey?: string;
+  serviceDates?: string[];
 }
 
 export interface ScoreOptions {
@@ -57,7 +57,7 @@ export interface ScoreOptions {
   benchmarks?: readonly Benchmark[];
 }
 
-/** Whether `trip` passes the route and trip parts of `filter`. */
+/** Whether `trip` passes `filter`, with some visit at one of its stops. */
 export function tripMatches(trip: Trip, filter: ScoreFilter | undefined) {
   if (!filter) {
     return true;
@@ -66,6 +66,9 @@ export function tripMatches(trip: Trip, filter: ScoreFilter | undefined) {
     return false;
   }
   if (filter.tripKey !== undefined && trip.key !== filter.tripKey) {
+    return false;
+  }
+  if (filter.serviceDates && !filter.serviceDates.includes(trip.serviceDate)) {
     return false;
   }
   if (filter.stopIds) {
@@ -230,9 +233,7 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
   const producers = opts.producers ?? [...data.predictions.keys()];
   const stopIds = opts.filter?.stopIds ? new Set(opts.filter.stopIds) : null;
   const np = producers.length;
-  const tables = producers.map((p): PredictionTable | undefined =>
-    data.predictions.get(p)
-  );
+  const inEffect = producers.map((p) => new InEffect(data.predictions.get(p)));
   const hour = hourOfDay(opts.timeZone);
 
   const overall = new Group(np);
@@ -260,12 +261,6 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
     unresolvedPredictions: data.unresolvedPredictions,
   };
 
-  const values = new Float64Array(np);
-  const has = new Uint8Array(np);
-  const swapped = new Uint8Array(np);
-  /** Next row to take effect, and the end of the visit's rows. */
-  const next = new Int32Array(np);
-  const end = new Int32Array(np);
   /** Samples of the visit each producer covers. */
   const covered = new Int32Array(np);
   /** Samples only this producer is missing from. */
@@ -293,7 +288,7 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
       }
       counts.visits++;
       const arrival = visit.actArr !== null;
-      const actual = visit.actArr ?? visit.actDep;
+      const actual = actualTime(visit);
       if (actual === null) {
         continue;
       }
@@ -301,10 +296,7 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
       counts.samples += SAMPLES;
       const g = data.visitStart[tn] + v;
       for (let p = 0; p < np; p++) {
-        const start = tables[p]?.start;
-        next[p] = start ? start[g] : 0;
-        end[p] = start ? start[g + 1] : 0;
-        has[p] = 0;
+        inEffect[p].open(g, visit);
         covered[p] = 0;
       }
       const sharedBefore = counts.shared;
@@ -314,21 +306,9 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
         let covering = 0;
         let missing = -1;
         for (let p = 0; p < np; p++) {
-          const table = tables[p];
-          let i = next[p];
-          if (table && i < end[p] && table.ts[i] <= s) {
-            while (i < end[p] && table.ts[i] <= s) {
-              i++;
-            }
-            next[p] = i;
-            const arr = table.arr[i - 1];
-            const dep = table.dep[i - 1];
-            const own = arrival ? arr : dep;
-            swapped[p] = Number.isNaN(own) ? 1 : 0;
-            values[p] = swapped[p] ? (arrival ? dep : arr) : own;
-            has[p] = Number.isNaN(values[p]) ? 0 : 1;
-          }
-          if (has[p]) {
+          const prediction = inEffect[p];
+          prediction.advance(s);
+          if (prediction.has) {
             covering++;
           } else {
             missing = p;
@@ -338,7 +318,7 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
         if (shared) {
           counts.shared++;
           for (let p = 0; p < np; p++) {
-            if (swapped[p]) {
+            if (inEffect[p].swapped) {
               swaps[p][arrival ? 'arrivals' : 'departures']++;
             }
           }
@@ -354,14 +334,15 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
           continue;
         }
         for (let p = 0; p < np; p++) {
-          if (!has[p]) {
+          const prediction = inEffect[p];
+          if (!prediction.has) {
             continue;
           }
           covered[p]++;
           atHorizon.accs[p].covered++;
           atHour.accs[p].covered++;
           if (shared) {
-            const error = values[p] - actual;
+            const error = prediction.value - actual;
             atHorizon.accs[p].add(error);
             atHour.accs[p].add(error);
             for (const group of tripGroups) {

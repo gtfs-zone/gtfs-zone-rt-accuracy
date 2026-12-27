@@ -38,18 +38,20 @@ export async function waitForScores(page: Page): Promise<void> {
   });
 }
 
-/** Serve an archive that holds `day` of `FEED`, and its GTFS. */
+/** Serve an archive that holds `days` of `FEED`, and its GTFS. */
 async function mockArchive(
   page: Page,
-  day: ArchivedDay,
+  days: ArchivedDay[],
   manifest: object | null
 ): Promise<void> {
   const index: ArchiveIndex = {
     feeds: {
-      [FEED]: { producer: 'agency', dates: { [day.date]: day.entry } },
+      [FEED]: {
+        producer: 'agency',
+        dates: Object.fromEntries(days.map((d) => [d.date, d.entry])),
+      },
     },
   };
-  const prefix = `/tides/${FEED}/${day.date}/`;
   await page.route(`${CONFIG.ARCHIVE_BASE}/**`, (route) => {
     const url = route.request().url();
     if (url === GTFS_URL) {
@@ -65,9 +67,11 @@ async function mockArchive(
     if (pathname === '/methods.json' && manifest) {
       return route.fulfill({ json: manifest });
     }
-    const body = pathname.startsWith(prefix)
-      ? day.files.get(pathname.slice(prefix.length))
-      : undefined;
+    const [, tides, feed, date, ...file] = pathname.split('/');
+    const body =
+      tides === 'tides' && feed === FEED
+        ? days.find((d) => d.date === date)?.files.get(file.join('/'))
+        : undefined;
     return body === undefined
       ? route.fulfill({ status: 404 })
       : route.fulfill({ body });
@@ -85,7 +89,7 @@ export async function openScores(
 ): Promise<void> {
   tides ??= mbtaDemoTides(GTFS_URL);
   await preparePage(page, testInfo, { helpPages: ['welcome'] });
-  await mockArchive(page, tides, manifest);
+  await mockArchive(page, [tides], manifest);
   await page.goto('/');
   await page.click('#load-btn');
   await page.locator(`[data-offer-id="${FEED}"]`).click();
@@ -96,6 +100,28 @@ export async function openScores(
     .click();
   await waitForScores(page);
   await settle(page);
+}
+
+/** Open a link to `count` days of a few routes, comparing `producers`. */
+export async function openDays(
+  page: Page,
+  testInfo: TestInfo,
+  count: number,
+  producers: string[]
+): Promise<void> {
+  const days = Array.from({ length: count }, (_, day) =>
+    mbtaDemoTides(GTFS_URL, { day, routes: ['1', 'CR-Providence'] })
+  );
+  await preparePage(page, testInfo, { helpPages: ['welcome'] });
+  await mockArchive(page, days, MANIFEST);
+  const link = new URLSearchParams([
+    ['feed', FEED],
+    ['from', days[0].date],
+    ['to', days[count - 1].date],
+    ...producers.map((p) => ['producer', p]),
+  ]);
+  await page.goto(`/#${link}`);
+  await waitForScores(page);
 }
 
 /** Narrow the scores to one route through its By route row. */

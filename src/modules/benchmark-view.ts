@@ -10,7 +10,7 @@ import { localized } from '../i18n/text';
 import { BENCHMARKS, type Benchmark } from '../metrics/benchmarks';
 import type { Report } from '../metrics/score';
 import type { ProducerMark } from './producer-colors';
-import { section, swatch, table } from './report-parts';
+import { link, section, swatch, table } from './report-parts';
 
 export const BENCHMARKS_PAGE = 'benchmarks';
 
@@ -30,10 +30,6 @@ function bucketLabel({ from, to }: Bucket): string {
 
 function percent(share: number | null | undefined): string {
   return typeof share === 'number' ? `${Math.round(share * 100)}%` : '-';
-}
-
-function link({ label, url }: { label: string; url: string }): string {
-  return `<a class="link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
 }
 
 const combineText = (b: Benchmark) =>
@@ -96,6 +92,14 @@ function picker(list: readonly Benchmark[], picked: Benchmark): string {
   return `<div class="join">${buttons}</div>`;
 }
 
+/** The benchmark with the id `picked`, or the first when there is none. */
+export function pickedBenchmark(
+  picked: string | null,
+  list: readonly Benchmark[] = BENCHMARKS
+): Benchmark | undefined {
+  return list.find((b) => b.id === picked) ?? list[0];
+}
+
 /** The scores of one benchmark, with a choice when there are more. */
 export function benchmarkSection(
   report: Report,
@@ -103,7 +107,7 @@ export function benchmarkSection(
   picked: string | null,
   list: readonly Benchmark[] = BENCHMARKS
 ): string {
-  const benchmark = list.find((b) => b.id === picked) ?? list[0];
+  const benchmark = pickedBenchmark(picked, list);
   if (!benchmark) {
     return '';
   }

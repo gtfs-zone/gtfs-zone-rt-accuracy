@@ -13,7 +13,7 @@ import { datesInRange, spanDays, type ArchiveIndex } from './archive-index';
 import type { ArchiveSelection } from './hash-state';
 
 /** Monday. */
-const WEEK_START = 1;
+export const WEEK_START = 1;
 /** Days recorded at least this share count as fully recorded. */
 const FULL_COVERAGE = 0.9;
 /** Underlines by coverage: solid for full days, faint for partial ones. */

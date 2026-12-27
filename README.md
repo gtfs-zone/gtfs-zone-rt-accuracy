@@ -20,6 +20,15 @@ others have published, such as Transit's
 [ETA Accuracy Benchmark](https://github.com/TransitApp/ETA-Accuracy-Benchmark).
 Their definitions are in [`src/metrics/benchmarks.ts`](src/metrics/benchmarks.ts).
 
+## Prediction curves
+
+For a replayed method the panel can fit a curve that moves its predictions by an
+amount that depends on how far ahead they are, for the whole feed or per route.
+It is fitted on the earlier loaded days, tested on the later ones, and saved as
+JSON for
+[gtfs-zone-rt-delay-estimator](https://github.com/gtfs-zone/gtfs-zone-rt-delay-estimator)
+to apply. The guide in the app explains the method, its sources and its limits.
+
 ## Trying a method before it is published
 
 `gtfs-zone-rt-replay --out <dir>` from

@@ -72,6 +72,9 @@ import {
   problemText,
   retryText,
 } from './modules/load-failure';
+import { pickedBenchmark } from './modules/benchmark-view';
+import { resizeCurveChart } from './modules/curve-chart';
+import { CurveView } from './modules/curve-view';
 import { showLoadStep, sortedDates } from './modules/load-step';
 import { confirmRows } from './modules/size-warning';
 import { isMetric, type Metric } from './modules/metrics-format';
@@ -165,6 +168,7 @@ panel.innerHTML = `<div class="flex flex-col gap-4">
   <div id="report-head"></div>
   <div id="failures" class="empty:hidden"></div>
   <div id="producers"></div>
+  <div id="curve" class="empty:hidden"></div>
   <div id="timeline"></div>
   <div id="report-body"></div>
 </div>`;
@@ -223,6 +227,7 @@ reportView.onBenchmark = (next) => {
     // The choice just won't persist.
   }
   render({ benchmark });
+  renderCurve();
 };
 
 reportView.onNavigate = (focus) => select(focus);
@@ -239,11 +244,16 @@ new ResizeObserver(() => {
   if (el) {
     resizeHorizonChart(el);
   }
+  const curve = document.getElementById('curve-chart');
+  if (curve) {
+    resizeCurveChart(curve);
+  }
 }).observe(panel);
 
 function renderEmpty(): void {
   document.getElementById('report-head')!.innerHTML = '';
   picker.render(null);
+  curveView.reset();
   timeline.setData(null);
   reportBody.innerHTML = `
     <section class="space-y-3 text-sm">
@@ -424,6 +434,7 @@ async function rescore(): Promise<void> {
 // ─── Compared producers ───────────────────────────────────────────────────────
 
 const picker = new ProducerPicker(document.getElementById('producers')!);
+const curveView = new CurveView(document.getElementById('curve')!);
 const slots = new ProducerSlots();
 /** What the loaded range can be scored for, in display order. */
 let options: ProducerOption[] = [];
@@ -480,10 +491,37 @@ function mixedVersions(): ReportViewState['mixed'] {
     .map((o) => ({ label: o.label, builds: buildsText(o) }));
 }
 
-/** Draws the picker and the ghost toggles. */
+curveView.onFit = async (options) => {
+  if (!ready) {
+    throw new Error(t('curve.loading'));
+  }
+  const fitted = await call(ready, { type: 'fit', options });
+  if (fitted.type !== 'curve') {
+    throw new Error(fitted.type);
+  }
+  return fitted.result;
+};
+
+function renderCurve(): void {
+  const picked = pickedBenchmark(benchmark);
+  curveView.render(
+    options.length && selection && picked
+      ? {
+          feed: selection.feed,
+          options: tickedOptions(),
+          marks: marks(),
+          loaded: added,
+          benchmark: picked,
+        }
+      : null
+  );
+}
+
+/** Draws the picker, the curve section and the ghost toggles. */
 function renderProducers(): void {
   const shown = marks();
   timeline.setProducers(shown);
+  renderCurve();
   if (!options.length) {
     picker.render(null);
     return;
@@ -602,6 +640,7 @@ async function syncProducers(): Promise<void> {
         }
       );
       added.add(next.producer);
+      renderCurve();
     } catch (err) {
       if (w !== worker) {
         return;
@@ -940,6 +979,7 @@ async function load(
   ghosts = [];
   ghostBusy = false;
   ghostAgain = false;
+  curveView.reset();
   renderProducers();
   timeline.setData(null);
   frameVehicles = [];
@@ -1030,6 +1070,7 @@ async function load(
     }
     // Nothing was scored, so nothing is left on screen that could mislead.
     picker.render(null);
+    curveView.reset();
     timeline.setData(null);
     render({ status: null });
     failures.show(

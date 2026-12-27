@@ -2,6 +2,7 @@
 
 import type { Problem } from '../archive-file';
 import type { Ghost } from '../metrics/ghosts';
+import type { CurveOptions, CurveResult } from '../metrics/curve';
 import type { Report, ScoreFilter } from '../metrics/score';
 import type { TimelineRange } from '../metrics/timeline';
 import type { FrameVehicle } from '../metrics/vehicles';
@@ -56,6 +57,7 @@ export type RequestBody =
       timeZone: string;
       filter?: ScoreFilter;
     }
+  | { type: 'fit'; options: CurveOptions }
   | {
       /** The vehicles at `time`, and the ghosts of `producers` around them. */
       type: 'frame';
@@ -92,6 +94,7 @@ export type ResponseBody =
     }
   | { type: 'done' }
   | { type: 'report'; report: Report }
+  | { type: 'curve'; result: CurveResult }
   | { type: 'frame'; vehicles: FrameVehicle[]; ghosts: Ghost[] }
   | { type: 'timeline'; range: TimelineRange }
   | { type: 'error'; message: string; file?: FileFailure };

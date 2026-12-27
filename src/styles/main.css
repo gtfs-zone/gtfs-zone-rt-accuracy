@@ -21,6 +21,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Routes with their own curve are lines only: the key names the feed's curve. */
+.u-legend .curve-route,
+.uplot .u-cursor-pt.curve-route {
+  display: none;
+}
+
 /* Unrecorded stretches on the timeline histogram. */
 .timeline-gap {
   background: repeating-linear-gradient(
