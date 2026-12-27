@@ -42,6 +42,8 @@ import {
   renderDockIcons,
   renderNavbarActions,
 } from 'gtfs-zone-web-common/ui/navbar-actions';
+import { datasetUrl } from 'gtfs-zone-web-common/util/data-links';
+import { initFieldTooltipPortal } from 'gtfs-zone-web-common/util/tooltip-position';
 import { archiveUrl } from './archive-base';
 import { FileError, RETRY } from './archive-file';
 import { CONFIG } from './config';
@@ -117,6 +119,7 @@ document.title = t('app.title');
 const appContainer = document.querySelector<HTMLElement>('.app-container')!;
 restorePanelWidth(appContainer);
 notify.initialize();
+initFieldTooltipPortal();
 const themeController = new ThemeController();
 themeController.initialize();
 
@@ -1119,6 +1122,7 @@ function archiveSection(
   const feeds = index ? Object.keys(index.feeds).sort() : [];
   return {
     heading: t('load.archive'),
+    headingHref: datasetUrl('rt-archive'),
     note: error ?? undefined,
     offers: feeds.map((feed) => {
       const dates = sortedDates(index!, feed);

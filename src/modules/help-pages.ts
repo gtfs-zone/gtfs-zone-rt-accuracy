@@ -1,7 +1,10 @@
 /** The help pages: what exists, its grouping, and its copy. */
 
 import { eyebrow, glyphList, lede } from 'gtfs-zone-web-common/ui/help-modal';
-import type { AboutApp } from 'gtfs-zone-web-common/ui/about-links';
+import {
+  renderExternalLink,
+  type AboutApp,
+} from 'gtfs-zone-web-common/ui/about-links';
 import {
   aboutPage,
   ICON_CHECK,
@@ -10,11 +13,17 @@ import {
   ICON_MAP,
   type HelpPage,
 } from 'gtfs-zone-web-common/ui/help-pages';
+import { datasetUrl } from 'gtfs-zone-web-common/util/data-links';
 import { t } from '../i18n/messages';
 import type { ManifestResult } from './methods-manifest';
 import { benchmarksPage } from './benchmark-view';
 import { curvesPage } from './curve-view';
 import { methodsPage } from './methods-page';
+
+const ARCHIVE_LINK = renderExternalLink(
+  datasetUrl('rt-archive'),
+  t('load.archive')
+);
 
 const welcomePage: HelpPage = {
   id: 'welcome',
@@ -30,7 +39,10 @@ const welcomePage: HelpPage = {
         {
           icon: ICON_LOAD,
           term: t('help.welcome.load'),
-          description: t('help.welcome.loadText'),
+          description: '',
+          descriptionHtml: t('help.welcome.loadText', {
+            dataset: ARCHIVE_LINK,
+          }),
         },
         {
           icon: ICON_CHECK,
@@ -73,7 +85,10 @@ const ghostsPage: HelpPage = {
 
 const ABOUT_APP: AboutApp = {
   name: 'accuracy.rt.gtfs.zone',
-  blurb: [t('help.about.blurb'), t('help.about.blurb2')],
+  blurb: [
+    t('help.about.blurb'),
+    t('help.about.blurb2', { dataset: ARCHIVE_LINK }),
+  ],
   contactSubject: t('help.about.subject'),
   repo: 'gtfs-zone-rt-accuracy',
   sibling: {

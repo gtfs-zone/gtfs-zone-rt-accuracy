@@ -18,7 +18,7 @@ export const fr: Translation<typeof en> = {
 
   'search.vehicles': 'Véhicules',
 
-  'load.archive': 'Depuis rt-archive.gtfs.zone',
+  'load.archive': 'Temps réel enregistré',
   'load.from': 'Du',
   'load.to': 'Au',
   'load.days':
@@ -245,7 +245,7 @@ export const fr: Translation<typeof en> = {
     'Les prédictions d’arrivée GTFS Realtime sont-elles proches de la réalité ? Chargez des prédictions enregistrées pour le savoir.',
   'help.welcome.load': 'Charger des données',
   'help.welcome.loadText':
-    'Choisissez un flux et des dates sur rt-archive.gtfs.zone.',
+    'Choisissez un flux et des dates dans le jeu de données {dataset}.',
   'help.welcome.score': 'Lire les scores',
   'help.welcome.scoreText':
     'Chaque producteur est comparé aux heures réelles par horizon, ligne, date et heure.',
@@ -288,7 +288,7 @@ export const fr: Translation<typeof en> = {
   'help.about.blurb':
     'accuracy.rt.gtfs.zone évalue les prédictions d’horaires GTFS Realtime par rapport aux heures auxquelles les véhicules ont réellement atteint chaque arrêt.',
   'help.about.blurb2':
-    'Les données sont des paquets TIDES, enregistrés par gtfs.zone et publiés sur rt-archive.gtfs.zone. Tout est calculé dans votre navigateur.',
+    'Les données sont des paquets TIDES, enregistrés par gtfs.zone et publiés dans le jeu de données {dataset}. Tout est calculé dans votre navigateur.',
   'help.about.subject': 'Retour sur accuracy.rt.gtfs.zone',
   'help.about.sibling': 'suivre un flux GTFS Realtime en direct sur une carte',
 };

@@ -15,7 +15,7 @@ export const en = {
 
   'search.vehicles': 'Vehicles',
 
-  'load.archive': 'From rt-archive.gtfs.zone',
+  'load.archive': 'Recorded realtime',
   'load.from': 'From',
   'load.to': 'To',
   'load.days':
@@ -238,7 +238,7 @@ export const en = {
   'help.welcome.lede':
     'How close do GTFS Realtime arrival predictions get to what actually happened? Load recorded predictions and find out.',
   'help.welcome.load': 'Load data',
-  'help.welcome.loadText': 'Pick a feed and dates from rt-archive.gtfs.zone.',
+  'help.welcome.loadText': 'Pick a feed and dates from the {dataset} dataset.',
   'help.welcome.score': 'Read the scores',
   'help.welcome.scoreText':
     'Each producer is compared with actual times by horizon, route, date and hour.',
@@ -281,7 +281,7 @@ export const en = {
   'help.about.blurb':
     'accuracy.rt.gtfs.zone scores GTFS Realtime stop time predictions against the times vehicles actually reached each stop.',
   'help.about.blurb2':
-    'Data comes as TIDES packages, recorded by gtfs.zone and published at rt-archive.gtfs.zone. Everything is computed in your browser.',
+    'Data comes as TIDES packages, recorded by gtfs.zone and published in the {dataset} dataset. Everything is computed in your browser.',
   'help.about.subject': 'accuracy.rt.gtfs.zone feedback',
   'help.about.sibling': 'watch a GTFS Realtime feed live on a map',
 } as const;
