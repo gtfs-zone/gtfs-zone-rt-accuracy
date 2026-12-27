@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0 (2026-12-27)
+
+### Feat
+
+- link the gtfs.zone data pages
+
 ## v0.7.0 (2026-12-27)
 
 ### Feat
