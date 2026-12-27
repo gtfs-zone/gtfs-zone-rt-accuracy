@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.7.0 (2026-12-27)
+
+### Feat
+
+- say that the curve preview is close, not exact
+- fit, test and export prediction curves
+
+### Refactor
+
+- share the sample walk of the scorer
+
+### Perf
+
+- skip samples between two predictions faster
+
 ## v0.6.0 (2026-12-26)
 
 ### Feat
