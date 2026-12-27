@@ -306,8 +306,9 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
         let covering = 0;
         let missing = -1;
         for (let p = 0; p < np; p++) {
-          inEffect[p].advance(s);
-          if (inEffect[p].has) {
+          const prediction = inEffect[p];
+          prediction.advance(s);
+          if (prediction.has) {
             covering++;
           } else {
             missing = p;
@@ -333,14 +334,15 @@ export function score(data: Dataset, opts: ScoreOptions): Report {
           continue;
         }
         for (let p = 0; p < np; p++) {
-          if (!inEffect[p].has) {
+          const prediction = inEffect[p];
+          if (!prediction.has) {
             continue;
           }
           covered[p]++;
           atHorizon.accs[p].covered++;
           atHour.accs[p].covered++;
           if (shared) {
-            const error = inEffect[p].value - actual;
+            const error = prediction.value - actual;
             atHorizon.accs[p].add(error);
             atHour.accs[p].add(error);
             for (const group of tripGroups) {

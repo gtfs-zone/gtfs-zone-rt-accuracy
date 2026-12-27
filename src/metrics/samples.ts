@@ -25,6 +25,8 @@ export class InEffect {
   /** When the prediction in effect was made. */
   madeAt = NaN;
   private next = 0;
+  /** When the row `next` takes effect; most steps are over at this check. */
+  private nextAt = Infinity;
   private end = 0;
   private arrival = false;
 
@@ -35,20 +37,26 @@ export class InEffect {
     this.next = this.table?.start[g] ?? 0;
     this.end = this.table?.start[g + 1] ?? 0;
     this.arrival = visit.actArr !== null;
+    this.nextAt = this.next < this.end ? this.table!.ts[this.next] : Infinity;
     this.has = false;
   }
 
   /** Take in the rows made up to `s`, which must not go back in time. */
   advance(s: number): void {
-    const { table, end } = this;
-    let i = this.next;
-    if (!table || i >= end || table.ts[i] > s) {
-      return;
+    if (s >= this.nextAt) {
+      this.take(s);
     }
+  }
+
+  private take(s: number): void {
+    const table = this.table!;
+    const { end } = this;
+    let i = this.next;
     while (i < end && table.ts[i] <= s) {
       i++;
     }
     this.next = i;
+    this.nextAt = i < end ? table.ts[i] : Infinity;
     const arr = table.arr[i - 1];
     const dep = table.dep[i - 1];
     const own = this.arrival ? arr : dep;
