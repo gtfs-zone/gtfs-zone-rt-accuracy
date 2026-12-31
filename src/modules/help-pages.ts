@@ -20,7 +20,7 @@ import { benchmarksPage } from './benchmark-view';
 import { curvesPage } from './curve-view';
 import { methodsPage } from './methods-page';
 
-const ARCHIVE_LINK = renderExternalLink(
+export const ARCHIVE_LINK = renderExternalLink(
   datasetUrl('rt-archive'),
   t('load.archive')
 );
