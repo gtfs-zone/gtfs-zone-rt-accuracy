@@ -3,8 +3,8 @@ import type { en } from './catalog.en';
 
 /** accuracy.rt.gtfs.zone's UI strings, in French. */
 export const fr: Translation<typeof en> = {
-  'app.title': 'Précision des prédictions GTFS Realtime | gtfs.zone',
-  'home.title': 'Quelle est la précision des prédictions GTFS Realtime ?',
+  'app.title': 'Évaluer les prédictions GTFS Realtime | gtfs.zone',
+  'home.title': 'Évaluer les prédictions GTFS Realtime',
   'app.noWebgl':
     'La carte nécessite WebGL, que ce navigateur a désactivé ou ne prend pas en charge.',
 
@@ -242,7 +242,7 @@ export const fr: Translation<typeof en> = {
   'help.welcome.label': 'Bienvenue',
   'help.welcome.title': 'Bienvenue sur accuracy.rt.gtfs.zone',
   'help.welcome.lede':
-    'Les prédictions d’arrivée GTFS Realtime sont-elles proches de la réalité ? Chargez des prédictions enregistrées pour le savoir.',
+    'Comparez des prédictions d’arrivée enregistrées aux heures réelles de passage des véhicules à chaque arrêt.',
   'help.welcome.load': 'Charger des données',
   'help.welcome.loadText':
     'Choisissez un flux et des dates dans le jeu de données {dataset}.',

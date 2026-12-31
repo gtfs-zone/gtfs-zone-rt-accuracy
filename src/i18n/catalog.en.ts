@@ -1,7 +1,7 @@
 /** accuracy.rt.gtfs.zone's UI strings, in English: the source of the keys. */
 export const en = {
-  'app.title': 'How accurate are GTFS Realtime predictions? | gtfs.zone',
-  'home.title': 'How accurate are GTFS Realtime predictions?',
+  'app.title': 'Evaluate GTFS Realtime predictions | gtfs.zone',
+  'home.title': 'Evaluate GTFS Realtime predictions',
   'app.noWebgl':
     'The map needs WebGL, which this browser has turned off or does not support.',
 
@@ -236,7 +236,7 @@ export const en = {
   'help.welcome.label': 'Welcome',
   'help.welcome.title': 'Welcome to accuracy.rt.gtfs.zone',
   'help.welcome.lede':
-    'How close do GTFS Realtime arrival predictions get to what actually happened? Load recorded predictions and find out.',
+    'Compare recorded arrival predictions with the times vehicles actually reached each stop.',
   'help.welcome.load': 'Load data',
   'help.welcome.loadText': 'Pick a feed and dates from the {dataset} dataset.',
   'help.welcome.score': 'Read the scores',
