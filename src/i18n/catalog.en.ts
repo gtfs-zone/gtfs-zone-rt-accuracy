@@ -1,7 +1,7 @@
 /** accuracy.rt.gtfs.zone's UI strings, in English: the source of the keys. */
 export const en = {
-  'app.title':
-    'accuracy.rt.gtfs.zone - How accurate are GTFS Realtime predictions?',
+  'app.title': 'How accurate are GTFS Realtime predictions? | gtfs.zone',
+  'home.title': 'How accurate are GTFS Realtime predictions?',
   'app.noWebgl':
     'The map needs WebGL, which this browser has turned off or does not support.',
 

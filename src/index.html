@@ -7,12 +7,10 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>
-      accuracy.rt.gtfs.zone - How accurate are GTFS Realtime predictions?
-    </title>
+    <title>How accurate are GTFS Realtime predictions? | gtfs.zone</title>
     <meta
       name="description"
-      content="Score GTFS Realtime stop time predictions against the times vehicles actually reached each stop, and compare prediction methods. Loads TIDES data packages, computed in your browser."
+      content="Score recorded GTFS Realtime arrival predictions against the times vehicles actually reached each stop, and compare prediction methods. Free."
     />
     <link rel="canonical" href="https://accuracy.rt.gtfs.zone/" />
     <meta property="og:type" content="website" />
@@ -20,23 +18,63 @@
     <meta property="og:url" content="https://accuracy.rt.gtfs.zone/" />
     <meta
       property="og:title"
-      content="accuracy.rt.gtfs.zone - How accurate are GTFS Realtime predictions?"
+      content="How accurate are GTFS Realtime predictions? | gtfs.zone"
     />
     <meta
       property="og:description"
-      content="Score GTFS Realtime stop time predictions against the times vehicles actually reached each stop, and compare prediction methods."
+      content="Score recorded GTFS Realtime arrival predictions against the times vehicles actually reached each stop, and compare prediction methods. Free."
     />
+    <meta
+      property="og:image"
+      content="https://data.gtfs.zone/screenshots/accuracy-rt/latest/light/01-scores.webp"
+    />
+    <meta
+      property="og:image:alt"
+      content="Prediction scores of two producers beside a map of routes"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "GTFS Realtime prediction accuracy",
+        "alternateName": "accuracy.rt.gtfs.zone",
+        "url": "https://accuracy.rt.gtfs.zone/",
+        "description": "Score recorded GTFS Realtime arrival predictions against the times vehicles actually reached each stop, and compare prediction methods. Free.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebGL",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": {
+          "@type": "Organization",
+          "name": "gtfs.zone",
+          "url": "https://gtfs.zone/"
+        }
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="logo.svg" />
     <link rel="stylesheet" href="./styles/main.css" />
   </head>
 
   <body class="font-sans h-screen overflow-hidden">
-    <noscript>
-      <main class="p-4">
-        accuracy.rt.gtfs.zone scores GTFS Realtime predictions in your browser
-        and needs JavaScript.
-      </main>
-    </noscript>
+    <!-- The page's copy without JS; src/shell.ts removes it. -->
+    <main id="app-intro" class="p-4">
+      <section class="space-y-3 text-sm">
+        <h1 class="text-lg font-semibold">
+          How accurate are GTFS Realtime predictions?
+        </h1>
+        <p>
+          How close do GTFS Realtime arrival predictions get to what actually
+          happened? Load recorded predictions and find out.
+        </p>
+      </section>
+      <noscript
+        ><p class="pt-3 text-sm">
+          accuracy.rt.gtfs.zone needs JavaScript.
+        </p></noscript
+      >
+    </main>
     <!-- The shell markup is mounted by src/shell.ts -->
     <script type="module" src="./index.ts"></script>
   </body>

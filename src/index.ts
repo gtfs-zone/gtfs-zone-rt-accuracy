@@ -67,7 +67,7 @@ import {
   writeHash,
   type ArchiveSelection,
 } from './modules/hash-state';
-import { helpPages } from './modules/help-pages';
+import { ARCHIVE_LINK, helpPages } from './modules/help-pages';
 import {
   FailureNotices,
   failureText,
@@ -260,9 +260,9 @@ function renderEmpty(): void {
   timeline.setData(null);
   reportBody.innerHTML = `
     <section class="space-y-3 text-sm">
-      <h1 class="text-lg font-semibold">${t('help.welcome.title')}</h1>
+      <h1 class="text-lg font-semibold">${t('home.title')}</h1>
       <p>${t('help.welcome.lede')}</p>
-      <p>${t('help.welcome.loadText')}</p>
+      <p>${t('help.welcome.loadText', { dataset: ARCHIVE_LINK })}</p>
       <button class="btn btn-primary btn-sm" data-empty-load>${t('nav.load')}</button>
     </section>`;
   reportBody

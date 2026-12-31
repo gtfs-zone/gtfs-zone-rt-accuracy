@@ -15,3 +15,5 @@ mountAppShell({
     { id: 'dock-help', label: t('shell.help') },
   ],
 });
+
+document.getElementById('app-intro')?.remove();

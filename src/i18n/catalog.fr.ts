@@ -3,8 +3,8 @@ import type { en } from './catalog.en';
 
 /** accuracy.rt.gtfs.zone's UI strings, in French. */
 export const fr: Translation<typeof en> = {
-  'app.title':
-    'accuracy.rt.gtfs.zone - Quelle est la précision des prédictions GTFS Realtime ?',
+  'app.title': 'Précision des prédictions GTFS Realtime | gtfs.zone',
+  'home.title': 'Quelle est la précision des prédictions GTFS Realtime ?',
   'app.noWebgl':
     'La carte nécessite WebGL, que ce navigateur a désactivé ou ne prend pas en charge.',
 
