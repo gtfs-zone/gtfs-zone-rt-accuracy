@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.0 (2026-12-31)
+
+### Feat
+
+- head the page with what it does, evaluate predictions
+- ask the page's question in the title and heading, add a share image
+
 ## v0.8.0 (2026-12-27)
 
 ### Feat
